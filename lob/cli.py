@@ -10,6 +10,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("info", help="Show row count, checkpoint stride and timestamp range")
     seek = commands.add_parser("seek")
     seek.add_argument("timestamp_ps", type=int, help="Integer picoseconds since midnight")
     seek.add_argument("--before", action="store_true")
@@ -19,7 +20,15 @@ def main():
     args = parser.parse_args()
     book = open_mapped(args.archive)
     try:
-        if args.command == "seek":
+        if args.command == "info":
+            print(json.dumps({
+                "rows": len(book.times),
+                "checkpoint_stride": book.stride,
+                "first_time_ps": int(book.times[0]),
+                "last_time_ps": int(book.times[-1]),
+                "archive_bytes": args.archive.stat().st_size,
+            }))
+        elif args.command == "seek":
             row = book.as_of(args.timestamp_ps, before=args.before)
             print(json.dumps(None if row is None else row.tolist()))
         else:
