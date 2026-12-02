@@ -39,7 +39,10 @@ def save_mapped(book, path):
 def open_mapped(path):
     path = Path(path)
     with path.open("rb") as file:
-        magic, length = HEADER.unpack(file.read(HEADER.size))
+        header = file.read(HEADER.size)
+        if len(header) != HEADER.size:
+            raise ValueError("Truncated replay header")
+        magic, length = HEADER.unpack(header)
         if magic != MAGIC or not 1 <= length <= 4096:
             raise ValueError("Invalid replay header")
         metadata = json.loads(file.read(length))
