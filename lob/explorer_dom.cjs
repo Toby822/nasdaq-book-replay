@@ -10,7 +10,8 @@ class Element {
   addEventListener(name,fn){this.handlers[name]=fn;}
 }
 const elements=new Map();let downloaded,tick;const documentEvents={};
-const context={Blob:class{constructor(parts){this.parts=parts;}},URL:{createObjectURL(blob){downloaded=blob;return "blob:test";},revokeObjectURL(){}},setTimeout:()=>{},setInterval(fn){tick=fn;return 1;},clearInterval(){tick=null;},document:{addEventListener(name,fn){documentEvents[name]=fn;},body:new Element(),getElementById(name){assert(ids.has(name), `Missing HTML control ${name}`);if(!elements.has(name))elements.set(name,new Element());return elements.get(name);},createElement:()=>new Element(),createElementNS:()=>new Element()}};
+const location={pathname:"/explorer.html",search:"",hash:""},events={};
+const context={location,URLSearchParams,history:{replaceState(a,b,url){location.hash=url.includes("#")?"#"+url.split("#")[1]:"";}},window:{addEventListener(name,fn){events[name]=fn;}},Blob:class{constructor(parts){this.parts=parts;}},URL:{createObjectURL(blob){downloaded=blob;return "blob:test";},revokeObjectURL(){}},setTimeout:()=>{},setInterval(fn){tick=fn;return 1;},clearInterval(){tick=null;},document:{addEventListener(name,fn){documentEvents[name]=fn;},body:new Element(),getElementById(name){assert(ids.has(name), `Missing HTML control ${name}`);if(!elements.has(name))elements.set(name,new Element());return elements.get(name);},createElement:()=>new Element(),createElementNS:()=>new Element()}};
 vm.createContext(context);
 const html=fs.readFileSync('results/explorer-demo.html','utf8');
 const ids=new Set([...html.matchAll(/id="([^"]+)"/g)].map(match=>match[1]));
@@ -48,3 +49,8 @@ assert.equal(get('play').textContent,'Pause');tick();assert.equal(Number(get('po
 while(tick)tick();assert.equal(Number(get('position').value),4);assert.equal(get('play').textContent,'Play');
 get('play').handlers.click();context.document.hidden=true;documentEvents.visibilitychange();assert.equal(tick,null);
 console.log('Playback stops at window end and when the page is hidden.');
+
+location.hash='#row=2';events.hashchange();assert.equal(Number(get('position').value),2);
+assert(get('time').textContent.includes('34200000000000001'));
+location.hash='#row=999999999999999999999';events.hashchange();assert.equal(Number(get('position').value),0);
+console.log('Bookmarked source rows restore without rounding or escaping the exported window.');

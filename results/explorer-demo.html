@@ -6,7 +6,7 @@
 <section class="panel"><h2>Best-quote summary</h2><p id="quotes" role="status"></p><p class="small">Spread and midpoint use raw integer price units. Quantities refer only to the first displayed level. Locked and crossed quotes are flagged, not repaired.</p></section>
 <section class="panel"><h2>Ten-level depth</h2><p class="small">Prices are original integer source units; sizes are the stored quantities. Missing-level sentinels are shown as stored, without inventing quotes.</p><div class="scroll"><table><thead><tr><th scope="col">Level</th><th scope="col">Bid size</th><th scope="col">Bid price</th><th scope="col">Ask price</th><th scope="col">Ask size</th></tr></thead><tbody id="depth"></tbody></table></div></section>
 <section class="panel"><h2>Cumulative displayed depth</h2><svg id="depth-chart" viewBox="0 0 900 360" role="img" aria-label="Cumulative bid and ask size through each depth level" style="width:100%;height:auto"></svg><p class="small">Bid quantities in green; ask quantities in red. Totals accumulate non-negative stored sizes through each level, not the entire market.</p></section>
-<p class="small">Export another window with python -m lob.dashboard. The page works offline and makes no network requests. Timestamp strings preserve the archive’s picosecond precision.</p>
+<p class="small">Export another window with python -m lob.dashboard. The page works offline and makes no network requests. Timestamp strings preserve the archive’s picosecond precision. Bookmark the page address to restore the selected source row in this exported file.</p>
 </main><script>
 "use strict";
 const data = {"label":"Synthetic example \u2014 not market data","total_rows":5,"start":0,"stop":5,"timestamp_unit":"picoseconds since midnight","frames":[{"index":0,"time_ps":"34200000000000000","depth":[1000100,10,999900,12,1000200,11,999800,13,1000300,12,999700,14,1000400,13,999600,15,1000500,14,999500,16,1000600,15,999400,17,1000700,16,999300,18,1000800,17,999200,19,1000900,18,999100,20,1001000,19,999000,21]},{"index":1,"time_ps":"34200000000000001","depth":[1000100,11,999900,12,1000200,12,999800,13,1000300,13,999700,14,1000400,14,999600,15,1000500,15,999500,16,1000600,16,999400,17,1000700,17,999300,18,1000800,18,999200,19,1000900,19,999100,20,1001000,20,999000,21]},{"index":2,"time_ps":"34200000000000001","depth":[1000100,12,999900,12,1000200,13,999800,13,1000300,14,999700,14,1000400,15,999600,15,1000500,16,999500,16,1000600,17,999400,17,1000700,18,999300,18,1000800,19,999200,19,1000900,20,999100,20,1001000,21,999000,21]},{"index":3,"time_ps":"34200000000000002","depth":[1000100,13,999900,12,1000200,14,999800,13,1000300,15,999700,14,1000400,16,999600,15,1000500,17,999500,16,1000600,18,999400,17,1000700,19,999300,18,1000800,20,999200,19,1000900,21,999100,20,1001000,22,999000,21]},{"index":4,"time_ps":"34200000000000003","depth":[1000100,14,999900,12,1000200,15,999800,13,1000300,16,999700,14,1000400,17,999600,15,1000500,18,999500,16,1000600,19,999400,17,1000700,20,999300,18,1000800,21,999200,19,1000900,22,999100,20,1001000,23,999000,21]}]};
@@ -40,8 +40,16 @@ function svgNode(name,attrs,text) {
   if(text!==undefined)node.textContent=text;
   return node;
 }
+function restoreRow() {
+  const row=new URLSearchParams(location.hash.slice(1)).get("row");
+  const index=row!==null && /^\d+$/.test(row) ? data.frames.findIndex(frame=>String(frame.index)===row) : -1;
+  id("position").value=index>=0 ? index : 0;
+}
+window.addEventListener("hashchange",()=>{pausePlayback();restoreRow();update();});
 function update() {
   const index=Number(id("position").value), frame=data.frames[index];
+  history.replaceState(null,"",location.pathname+location.search+"#row="+frame.index);
+  id("position").setAttribute("aria-valuetext",`Source row ${frame.index}, ${frame.time_ps} picoseconds since midnight`);
   id("previous").disabled=index===0;id("next").disabled=index===data.frames.length-1;
   id("time").textContent=`Source row ${frame.index} · ${frame.time_ps} picoseconds since midnight`;
   const [askPrice,askSize,bidPrice,bidSize]=frame.depth;
@@ -89,5 +97,6 @@ id("seek").addEventListener("click",()=>{
 id("position").addEventListener("input",()=>{pausePlayback();update();});
 id("previous").addEventListener("click",()=>{pausePlayback();id("position").value=Math.max(0,Number(id("position").value)-1);update();});
 id("next").addEventListener("click",()=>{pausePlayback();id("position").value=Math.min(data.frames.length-1,Number(id("position").value)+1);update();});
+restoreRow();
 update();
 </script></body></html>
