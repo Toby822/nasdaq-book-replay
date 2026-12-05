@@ -8,13 +8,14 @@ class Element {
   addEventListener(name,fn){this.handlers[name]=fn;}
 }
 const elements=new Map();
-const context={document:{getElementById(name){assert(ids.has(name), `Missing HTML control ${name}`);if(!elements.has(name))elements.set(name,new Element());return elements.get(name);},createElement:()=>new Element()}};
+const context={document:{getElementById(name){assert(ids.has(name), `Missing HTML control ${name}`);if(!elements.has(name))elements.set(name,new Element());return elements.get(name);},createElement:()=>new Element(),createElementNS:()=>new Element()}};
 vm.createContext(context);
 const html=fs.readFileSync('results/explorer-demo.html','utf8');
 const ids=new Set([...html.matchAll(/id="([^"]+)"/g)].map(match=>match[1]));
 vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],context);
 const get=name=>context.document.getElementById(name);
 assert.equal(get('depth').children.length,10);
+assert.equal(get('depth-chart').children.length,50);
 assert.equal(get('previous').disabled,true);
 get('next').handlers.click();assert(get('time').textContent.includes('34200000000000001'));
 get('next').handlers.click();assert(get('time').textContent.includes('Source row 2'));
