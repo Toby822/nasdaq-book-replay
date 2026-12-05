@@ -1,0 +1,29 @@
+<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Order Book Replay Explorer</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f5f7f9;color:#172b3a;font:16px/1.5 system-ui,sans-serif}main{max-width:1100px;margin:30px auto;padding:0 18px}header{background:#172b3a;color:white;padding:28px;border-radius:10px}h1{font-size:clamp(1.8rem,5vw,2.6rem);line-height:1.2;margin:0 0 12px}h2{font-size:1.15rem;margin:0 0 12px}.panel{background:white;padding:20px;border:1px solid #dbe4e9;border-radius:10px;margin:18px 0}.controls{display:flex;gap:14px;align-items:end;flex-wrap:wrap}label{display:grid;gap:5px;font-weight:650;font-size:.875rem}.grow{flex:1 1 220px}input,select,button{font:inherit;min-height:44px;padding:8px;border:1px solid #9badb9;border-radius:5px;background:white;color:inherit}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid #317fba;outline-offset:3px}.small{font-size:.875rem;color:#496170}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:520px}th,td{text-align:right;padding:9px;border-bottom:1px solid #e1e8ed;font-variant-numeric:tabular-nums}th{background:#f1f5f7}th:first-child,td:first-child{text-align:left}.bid{color:#087263}.ask{color:#a63f39}#time{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}@media(max-width:600px){main{padding:0 12px;margin:16px auto}header,.panel{padding:16px}.controls label{flex-basis:100%}}</style></head><body><main>
+<header><h1>Order book replay explorer</h1><p id="label"></p><p>Inspect decoded snapshots in a bounded archive window. This is a saved-data viewer, not a live market feed.</p></header>
+<section class="panel"><div class="controls"><button id="previous" type="button">Previous snapshot</button><label class="grow">Window position<input id="position" type="range" min="0" step="1" value="0"></label><button id="next" type="button">Next snapshot</button></div><p id="window" class="small"></p><p id="time" role="status"></p></section>
+<section class="panel"><h2>Ten-level depth</h2><p class="small">Prices are original integer source units; sizes are the stored quantities. Missing-level sentinels are shown as stored, without inventing quotes.</p><div class="scroll"><table><thead><tr><th scope="col">Level</th><th scope="col">Bid size</th><th scope="col">Bid price</th><th scope="col">Ask price</th><th scope="col">Ask size</th></tr></thead><tbody id="depth"></tbody></table></div></section>
+<p class="small">Export another window with python -m lob.dashboard. The page works offline and makes no network requests. Timestamp strings preserve the archive’s picosecond precision.</p>
+</main><script>
+"use strict";
+const data = /*__BOOK_DATA__*/;
+const id = name => document.getElementById(name);
+id("label").textContent=data.label;
+id("position").max=data.frames.length-1;
+id("window").textContent=`Source rows ${data.start}–${data.stop-1} of ${data.total_rows}; ${data.frames.length} snapshots in this exported window.`;
+function update() {
+  const index=Number(id("position").value), frame=data.frames[index];
+  id("previous").disabled=index===0;id("next").disabled=index===data.frames.length-1;
+  id("time").textContent=`Source row ${frame.index} · ${frame.time_ps} picoseconds since midnight`;
+  id("depth").replaceChildren(...Array.from({length:10},(_,level)=>{
+    const tr=document.createElement("tr"), offset=level*4;
+    const values=[level+1,frame.depth[offset+3],frame.depth[offset+2],frame.depth[offset],frame.depth[offset+1]];
+    values.forEach((value,i)=>{const td=document.createElement("td");td.textContent=value;if(i===1||i===2)td.className="bid";if(i===3||i===4)td.className="ask";tr.append(td);});
+    return tr;
+  }));
+}
+id("position").addEventListener("input",update);
+id("previous").addEventListener("click",()=>{id("position").value=Math.max(0,Number(id("position").value)-1);update();});
+id("next").addEventListener("click",()=>{id("position").value=Math.min(data.frames.length-1,Number(id("position").value)+1);update();});
+update();
+</script></body></html>

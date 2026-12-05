@@ -31,6 +31,19 @@ python -m lob.cli results/AAPL.lob replay 2046 2051
 
 The seek timestamp is an integer number of picoseconds since midnight. The example seeks to 09:30:00. Use `--before` to exclude updates at the exact timestamp. Before the first snapshot, a seek returns `null`.
 
+## Offline book explorer
+
+Open `results/explorer-demo.html` for a five-snapshot synthetic example, clearly labelled as simulated data. Use the slider or Previous/Next to inspect all ten levels. Source timestamps remain exact picosecond strings.
+
+Export a bounded window from your own generated archive:
+
+```sh
+python -m lob.dashboard results/AAPL.lob --start 2040 --stop 2100 --output results/book-explorer.html
+python -m lob.dashboard --demo --output results/explorer-demo.html
+```
+
+Exports default to 200 rows and are limited to 5,000 per file. The original archive and raw CSVs are unchanged. Prices remain raw integer source units. No new hosted service is needed.
+
 ## Format
 
 Each book row contains 40 `int32` fields: ask price, ask size, bid price and bid size at each of ten levels. Timestamps use `int64`. The archive stores:
@@ -70,3 +83,4 @@ Data: [official LOBSTER samples](https://php.lobsterdata.com/info/DataSamples.ph
 
 
 To redraw the saved figure, install `requirements-plots.txt` and run `python -m lob.plot`.
+
