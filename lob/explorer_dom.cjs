@@ -5,10 +5,12 @@ class Element {
   append(...items){this.children.push(...items);}
   replaceChildren(...items){this.children=items;}
   setAttribute(){}
+  click(){this.handlers.click?.();}
+  remove(){}
   addEventListener(name,fn){this.handlers[name]=fn;}
 }
-const elements=new Map();
-const context={document:{getElementById(name){assert(ids.has(name), `Missing HTML control ${name}`);if(!elements.has(name))elements.set(name,new Element());return elements.get(name);},createElement:()=>new Element(),createElementNS:()=>new Element()}};
+const elements=new Map();let downloaded;
+const context={Blob:class{constructor(parts){this.parts=parts;}},URL:{createObjectURL(blob){downloaded=blob;return "blob:test";},revokeObjectURL(){}},setTimeout:()=>{},document:{body:new Element(),getElementById(name){assert(ids.has(name), `Missing HTML control ${name}`);if(!elements.has(name))elements.set(name,new Element());return elements.get(name);},createElement:()=>new Element(),createElementNS:()=>new Element()}};
 vm.createContext(context);
 const html=fs.readFileSync('results/explorer-demo.html','utf8');
 const ids=new Set([...html.matchAll(/id="([^"]+)"/g)].map(match=>match[1]));
@@ -19,6 +21,9 @@ assert.equal(get('depth-chart').children.length,50);
 assert(get('quotes').textContent.includes('Spread 200'));
 assert(get('quotes').textContent.includes('Midpoint 1000000'));
 assert.equal(get('previous').disabled,true);
+get('export-snapshot').handlers.click();let exported=JSON.parse(downloaded.parts.join(''));
+assert.equal(exported.frame.time_ps,'34200000000000000');assert.equal(exported.frame.depth.length,40);
+get('export-window').handlers.click();assert.equal(JSON.parse(downloaded.parts.join('')).frames.length,5);
 get('next').handlers.click();assert(get('time').textContent.includes('34200000000000001'));
 get('next').handlers.click();assert(get('time').textContent.includes('Source row 2'));
 get('position').value='4';get('position').handlers.input();assert.equal(get('next').disabled,true);
