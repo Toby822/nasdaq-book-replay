@@ -9,8 +9,8 @@ class Element {
   remove(){}
   addEventListener(name,fn){this.handlers[name]=fn;}
 }
-const elements=new Map();let downloaded;
-const context={Blob:class{constructor(parts){this.parts=parts;}},URL:{createObjectURL(blob){downloaded=blob;return "blob:test";},revokeObjectURL(){}},setTimeout:()=>{},document:{body:new Element(),getElementById(name){assert(ids.has(name), `Missing HTML control ${name}`);if(!elements.has(name))elements.set(name,new Element());return elements.get(name);},createElement:()=>new Element(),createElementNS:()=>new Element()}};
+const elements=new Map();let downloaded,tick;const documentEvents={};
+const context={Blob:class{constructor(parts){this.parts=parts;}},URL:{createObjectURL(blob){downloaded=blob;return "blob:test";},revokeObjectURL(){}},setTimeout:()=>{},setInterval(fn){tick=fn;return 1;},clearInterval(){tick=null;},document:{addEventListener(name,fn){documentEvents[name]=fn;},body:new Element(),getElementById(name){assert(ids.has(name), `Missing HTML control ${name}`);if(!elements.has(name))elements.set(name,new Element());return elements.get(name);},createElement:()=>new Element(),createElementNS:()=>new Element()}};
 vm.createContext(context);
 const html=fs.readFileSync('results/explorer-demo.html','utf8');
 const ids=new Set([...html.matchAll(/id="([^"]+)"/g)].map(match=>match[1]));
@@ -42,3 +42,9 @@ assert(get('quotes').textContent.includes('Crossed quotes'));
 vm.runInContext('data.frames[0].depth[1]=0;update();',context);
 assert(get('quotes').textContent.includes('unavailable'));
 console.log('Best-quote, crossed-book and empty-side checks passed.');
+
+get('position').value='0';get('speed').value='100';get('play').handlers.click();
+assert.equal(get('play').textContent,'Pause');tick();assert.equal(Number(get('position').value),1);
+while(tick)tick();assert.equal(Number(get('position').value),4);assert.equal(get('play').textContent,'Play');
+get('play').handlers.click();context.document.hidden=true;documentEvents.visibilitychange();assert.equal(tick,null);
+console.log('Playback stops at window end and when the page is hidden.');
