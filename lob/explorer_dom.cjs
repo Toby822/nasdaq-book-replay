@@ -16,6 +16,8 @@ vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],context);
 const get=name=>context.document.getElementById(name);
 assert.equal(get('depth').children.length,10);
 assert.equal(get('depth-chart').children.length,50);
+assert(get('quotes').textContent.includes('Spread 200'));
+assert(get('quotes').textContent.includes('Midpoint 1000000'));
 assert.equal(get('previous').disabled,true);
 get('next').handlers.click();assert(get('time').textContent.includes('34200000000000001'));
 get('next').handlers.click();assert(get('time').textContent.includes('Source row 2'));
@@ -29,3 +31,9 @@ get('seek-mode').value='before';get('seek').handlers.click();assert.equal(Number
 get('seek-time').value='0';get('seek').handlers.click();assert(get('seek-status').textContent.includes('No matching'));
 get('seek-time').value='1.2';get('seek').handlers.click();assert(get('seek-status').textContent.includes('integer'));
 console.log('Exact BigInt seek, strict cutoff and invalid-input checks passed.');
+
+vm.runInContext('data.frames[0].depth[0]=999800;data.frames[0].depth[1]=10;id("position").value=0;update();',context);
+assert(get('quotes').textContent.includes('Crossed quotes'));
+vm.runInContext('data.frames[0].depth[1]=0;update();',context);
+assert(get('quotes').textContent.includes('unavailable'));
+console.log('Best-quote, crossed-book and empty-side checks passed.');

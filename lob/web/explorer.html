@@ -3,6 +3,7 @@
 <header><h1>Order book replay explorer</h1><p id="label"></p><p>Inspect decoded snapshots in a bounded archive window. This is a saved-data viewer, not a live market feed.</p></header>
 <section class="panel"><div class="controls"><button id="previous" type="button">Previous snapshot</button><label class="grow">Window position<input id="position" type="range" min="0" step="1" value="0"></label><button id="next" type="button">Next snapshot</button></div><p id="window" class="small"></p><p id="time" role="status"></p></section>
 <section class="panel"><h2>Find a snapshot</h2><div class="controls"><label class="grow">Picoseconds since midnight<input id="seek-time" type="text" inputmode="numeric" placeholder="34200000000000001"></label><label>Match<select id="seek-mode"><option value="at">At or before</option><option value="before">Strictly before</option></select></label><button id="seek" type="button">Find timestamp</button></div><p id="seek-status" class="small" role="status"></p><p class="small">Search covers only this exported window. Equal timestamps retain archive row order.</p></section>
+<section class="panel"><h2>Best-quote summary</h2><p id="quotes" role="status"></p><p class="small">Spread and midpoint use raw integer price units. Quantities refer only to the first displayed level. Locked and crossed quotes are flagged, not repaired.</p></section>
 <section class="panel"><h2>Ten-level depth</h2><p class="small">Prices are original integer source units; sizes are the stored quantities. Missing-level sentinels are shown as stored, without inventing quotes.</p><div class="scroll"><table><thead><tr><th scope="col">Level</th><th scope="col">Bid size</th><th scope="col">Bid price</th><th scope="col">Ask price</th><th scope="col">Ask size</th></tr></thead><tbody id="depth"></tbody></table></div></section>
 <section class="panel"><h2>Cumulative displayed depth</h2><svg id="depth-chart" viewBox="0 0 900 360" role="img" aria-label="Cumulative bid and ask size through each depth level" style="width:100%;height:auto"></svg><p class="small">Bid quantities in green; ask quantities in red. Totals accumulate non-negative stored sizes through each level, not the entire market.</p></section>
 <p class="small">Export another window with python -m lob.dashboard. The page works offline and makes no network requests. Timestamp strings preserve the archive’s picosecond precision.</p>
@@ -23,6 +24,14 @@ function update() {
   const index=Number(id("position").value), frame=data.frames[index];
   id("previous").disabled=index===0;id("next").disabled=index===data.frames.length-1;
   id("time").textContent=`Source row ${frame.index} · ${frame.time_ps} picoseconds since midnight`;
+  const [askPrice,askSize,bidPrice,bidSize]=frame.depth;
+  if(askPrice<=0 || bidPrice<=0 || askSize<=0 || bidSize<=0) {
+    id("quotes").textContent="Best quote unavailable or empty in this snapshot.";
+  } else {
+    const spread=askPrice-bidPrice,midpoint=(askPrice+bidPrice)/2;
+    const imbalance=(bidSize-askSize)/(bidSize+askSize);
+    id("quotes").textContent=`Spread ${spread} · Midpoint ${midpoint} · Top-level size imbalance ${imbalance.toFixed(3)}${spread<0 ? " · Crossed quotes" : spread===0 ? " · Locked quotes" : ""}`;
+  }
   let bid=0,ask=0;
   const totals=Array.from({length:10},(_,level)=>{
     bid+=Math.max(0,frame.depth[level*4+3]);ask+=Math.max(0,frame.depth[level*4+1]);return {bid,ask};
