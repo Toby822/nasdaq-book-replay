@@ -19,3 +19,10 @@ get('next').handlers.click();assert(get('time').textContent.includes('Source row
 get('position').value='4';get('position').handlers.input();assert.equal(get('next').disabled,true);
 get('previous').handlers.click();assert(get('time').textContent.includes('Source row 3'));
 console.log('Explorer DOM checks passed: depth levels, navigation, ties and precise timestamps.');
+
+get('seek-time').value='34200000000000001';get('seek-mode').value='at';get('seek').handlers.click();
+assert.equal(Number(get('position').value),2);
+get('seek-mode').value='before';get('seek').handlers.click();assert.equal(Number(get('position').value),0);
+get('seek-time').value='0';get('seek').handlers.click();assert(get('seek-status').textContent.includes('No matching'));
+get('seek-time').value='1.2';get('seek').handlers.click();assert(get('seek-status').textContent.includes('integer'));
+console.log('Exact BigInt seek, strict cutoff and invalid-input checks passed.');
