@@ -27,6 +27,8 @@ class BrowserExplorerTests(unittest.TestCase):
                 payload=json.loads(path.read_text())
             self.assertEqual(payload["frame"]["time_ps"],"34200000000000001")
             self.assertEqual(payload["frame"]["index"],2)
+            page.locator("#next").click()
+            self.assertEqual(page.locator("#seek-status").inner_text(),"")
             page.locator("#seek-mode").select_option("before")
             page.locator("#seek").click()
             self.assertIn("Source row 0",page.locator("#time").inner_text())

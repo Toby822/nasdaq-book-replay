@@ -33,6 +33,8 @@ console.log('Explorer DOM checks passed: depth levels, navigation, ties and prec
 
 get('seek-time').value='34200000000000001';get('seek-mode').value='at';get('seek').handlers.click();
 assert.equal(Number(get('position').value),2);
+get('next').handlers.click();assert.equal(get('seek-status').textContent,'');
+assert(get('time').textContent.includes('Source row 3'));
 get('seek-mode').value='before';get('seek').handlers.click();assert.equal(Number(get('position').value),0);
 get('seek-time').value='0';get('seek').handlers.click();assert(get('seek-status').textContent.includes('No matching'));
 get('seek-time').value='1.2';get('seek').handlers.click();assert(get('seek-status').textContent.includes('integer'));
@@ -54,3 +56,4 @@ location.hash='#row=2';events.hashchange();assert.equal(Number(get('position').v
 assert(get('time').textContent.includes('34200000000000001'));
 location.hash='#row=999999999999999999999';events.hashchange();assert.equal(Number(get('position').value),0);
 console.log('Bookmarked source rows restore without rounding or escaping the exported window.');
+

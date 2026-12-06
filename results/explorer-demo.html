@@ -47,6 +47,7 @@ function restoreRow() {
 }
 window.addEventListener("hashchange",()=>{pausePlayback();restoreRow();update();});
 function update() {
+  id("seek-status").textContent="";
   const index=Number(id("position").value), frame=data.frames[index];
   history.replaceState(null,"",location.pathname+location.search+"#row="+frame.index);
   id("position").setAttribute("aria-valuetext",`Source row ${frame.index}, ${frame.time_ps} picoseconds since midnight`);
