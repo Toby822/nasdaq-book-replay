@@ -18,7 +18,7 @@ let playback=null;
 function pausePlayback() { if(playback!==null)clearInterval(playback);playback=null;id("play").textContent="Play"; }
 id("play").addEventListener("click",()=>{
   if(playback!==null){pausePlayback();return;}
-  if(Number(id("position").value)===data.frames.length-1)id("position").value=0;
+  if(Number(id("position").value)===data.frames.length-1){id("position").value=0;update();}
   id("play").textContent="Pause";
   playback=setInterval(()=>{
     id("position").value=Math.min(data.frames.length-1,Number(id("position").value)+1);update();
@@ -100,3 +100,4 @@ id("next").addEventListener("click",()=>{pausePlayback();id("position").value=Ma
 restoreRow();
 update();
 </script></body></html>
+

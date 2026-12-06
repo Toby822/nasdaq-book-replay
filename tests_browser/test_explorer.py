@@ -1,0 +1,41 @@
+"""Check exact timestamp seeks, JSON downloads and playback in an actual browser."""
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from playwright.sync_api import sync_playwright
+
+
+class BrowserExplorerTests(unittest.TestCase):
+    def test_exact_seek_download_playback_and_mobile_layout(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page(viewport={"width":390,"height":844},accept_downloads=True)
+            errors=[]
+            page.on("pageerror",lambda error:errors.append(str(error)))
+            page.goto(Path("results/explorer-demo.html").resolve().as_uri())
+            self.assertEqual(page.locator("#depth tr").count(),10)
+            page.locator("#seek-time").fill("34200000000000001")
+            page.locator("#seek").click()
+            self.assertIn("Source row 2",page.locator("#time").inner_text())
+            with page.expect_download() as download:
+                page.locator("#export-snapshot").click()
+            with tempfile.TemporaryDirectory() as folder:
+                path=Path(folder)/"snapshot.json"
+                download.value.save_as(path)
+                payload=json.loads(path.read_text())
+            self.assertEqual(payload["frame"]["time_ps"],"34200000000000001")
+            self.assertEqual(payload["frame"]["index"],2)
+            page.locator("#seek-mode").select_option("before")
+            page.locator("#seek").click()
+            self.assertIn("Source row 0",page.locator("#time").inner_text())
+            page.locator("#position").press("End")
+            self.assertIn("Source row 4",page.locator("#time").inner_text())
+            page.locator("#play").click()
+            self.assertIn("Source row 0",page.locator("#time").inner_text())
+            page.locator("#play").click()
+            self.assertEqual(page.locator("#play").inner_text(),"Play")
+            self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),390)
+            self.assertEqual(errors,[])
+            browser.close()
