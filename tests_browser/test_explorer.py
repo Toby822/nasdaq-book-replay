@@ -19,6 +19,7 @@ class BrowserExplorerTests(unittest.TestCase):
             page.locator("#seek-time").fill("34200000000000001")
             page.locator("#seek").click()
             self.assertIn("Source row 2",page.locator("#time").inner_text())
+            self.assertIn("09:30:00.000000000001",page.locator("#time").inner_text())
             with page.expect_download() as download:
                 page.locator("#export-snapshot").click()
             with tempfile.TemporaryDirectory() as folder:

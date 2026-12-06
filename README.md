@@ -33,7 +33,7 @@ The seek timestamp is an integer number of picoseconds since midnight. The examp
 
 ## Offline book explorer
 
-Open `results/explorer-demo.html` for a five-snapshot synthetic example, clearly labelled as simulated data. Use the slider or Previous/Next to inspect all ten levels. Source timestamps remain exact picosecond strings. Find timestamps with at-or-before or strictly-before semantics, inspect cumulative depth and quote summaries, and export exact JSON for the selected snapshot or whole window. Playback has a fixed visual interval, stops at the window end and pauses when hidden; it does not reproduce original feed timing. The address fragment saves the selected source row for bookmarks.
+Open `results/explorer-demo.html` for a five-snapshot synthetic example, clearly labelled as simulated data. Use the slider or Previous/Next to inspect all ten levels. Source timestamps remain exact picosecond strings, with a readable HH:MM:SS clock alongside them. All twelve fractional digits are preserved using integer arithmetic; no timezone conversion is applied. Find timestamps with at-or-before or strictly-before semantics, inspect cumulative depth and quote summaries, and export exact JSON for the selected snapshot or whole window. Playback has a fixed visual interval, stops at the window end and pauses when hidden; it does not reproduce original feed timing. The address fragment saves the selected source row for bookmarks.
 
 Export a bounded window from your own generated archive:
 
@@ -83,4 +83,5 @@ Data: [official LOBSTER samples](https://php.lobsterdata.com/info/DataSamples.ph
 
 
 To redraw the saved figure, install `requirements-plots.txt` and run `python -m lob.plot`.
+
 

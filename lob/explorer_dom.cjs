@@ -57,3 +57,9 @@ assert(get('time').textContent.includes('34200000000000001'));
 location.hash='#row=999999999999999999999';events.hashchange();assert.equal(Number(get('position').value),0);
 console.log('Bookmarked source rows restore without rounding or escaping the exported window.');
 
+
+assert.equal(vm.runInContext('clockTime("0")',context),'00:00:00.000000000000');
+assert.equal(vm.runInContext('clockTime("34200000000000001")',context),'09:30:00.000000000001');
+assert.equal(vm.runInContext('clockTime("86399999999999999")',context),'23:59:59.999999999999');
+assert(get('time').textContent.includes('09:30:00.000000000000'));
+console.log('Clock labels preserve all twelve fractional digits using integer arithmetic.');

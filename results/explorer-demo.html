@@ -46,13 +46,18 @@ function restoreRow() {
   id("position").value=index>=0 ? index : 0;
 }
 window.addEventListener("hashchange",()=>{pausePlayback();restoreRow();update();});
+function clockTime(picoseconds) {
+  const stamp=BigInt(picoseconds), seconds=stamp/1000000000000n;
+  const pad=value=>String(value).padStart(2,"0");
+  return `${pad(seconds/3600n)}:${pad(seconds/60n%60n)}:${pad(seconds%60n)}.${String(stamp%1000000000000n).padStart(12,"0")}`;
+}
 function update() {
   id("seek-status").textContent="";
   const index=Number(id("position").value), frame=data.frames[index];
   history.replaceState(null,"",location.pathname+location.search+"#row="+frame.index);
   id("position").setAttribute("aria-valuetext",`Source row ${frame.index}, ${frame.time_ps} picoseconds since midnight`);
   id("previous").disabled=index===0;id("next").disabled=index===data.frames.length-1;
-  id("time").textContent=`Source row ${frame.index} · ${frame.time_ps} picoseconds since midnight`;
+  id("time").textContent=`Source row ${frame.index} · ${clockTime(frame.time_ps)} · ${frame.time_ps} picoseconds since midnight`;
   const [askPrice,askSize,bidPrice,bidSize]=frame.depth;
   if(askPrice<=0 || bidPrice<=0 || askSize<=0 || bidSize<=0) {
     id("quotes").textContent="Best quote unavailable or empty in this snapshot.";
