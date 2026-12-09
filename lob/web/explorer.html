@@ -6,7 +6,7 @@
 <section class="panel"><h2>Best-quote summary</h2><p id="quotes" role="status"></p><p class="small">Spread and midpoint use raw integer price units. Quantities refer only to the first displayed level. Locked and crossed quotes are flagged, not repaired.</p></section>
 <section class="panel"><h2>Exported-window quote diagnostics</h2><p id="window-stats" role="status"></p><p class="small">Spread statistics give each normal or locked cached snapshot equal weight. Crossed and unavailable quotes are counted separately and excluded from these statistics. No duration weighting or whole-session coverage is implied.</p></section>
 <section class="panel"><h2>Spread across the exported window</h2><svg id="spread-chart" viewBox="0 0 1000 300" role="img" aria-label="Raw best-quote spreads in source-row order" style="width:100%;height:auto"></svg><p class="small">Rows are evenly spaced by archive order, not elapsed market time. Select a point to inspect that snapshot. Missing or empty best quotes are omitted, crossed spreads remain negative.</p></section>
-<section class="panel"><h2>Ten-level depth</h2><p class="small">Prices are original integer source units; sizes are the stored quantities. CSV always exports all ten stored levels. Import Time ps as text in spreadsheets to avoid their integer-precision limits. Missing-level sentinels are shown as stored, without inventing quotes.</p><div class="scroll"><table><thead><tr><th scope="col">Level</th><th scope="col">Bid size</th><th scope="col">Bid price</th><th scope="col">Ask price</th><th scope="col">Ask size</th></tr></thead><tbody id="depth"></tbody></table></div></section>
+<section class="panel"><h2>Stored depth levels</h2><label>Displayed levels<select id="levels"><option value="1">Best level only</option><option value="5">First five levels</option><option value="10" selected>All ten levels</option></select></label><p class="small">Prices are original integer source units; sizes are the stored quantities. CSV always exports all ten stored levels. Import Time ps as text in spreadsheets to avoid their integer-precision limits. Missing-level sentinels are shown as stored, without inventing quotes.</p><div class="scroll"><table><thead><tr><th scope="col">Level</th><th scope="col">Bid size</th><th scope="col">Bid price</th><th scope="col">Ask price</th><th scope="col">Ask size</th></tr></thead><tbody id="depth"></tbody></table></div></section>
 <section class="panel"><h2>Changes from preceding cached snapshot</h2><p id="changes-status" class="small" role="status"></p><p class="small">Raw stored-field differences at each level, not inferred order events. Price levels can move between rows. No state before this exported window is assumed.</p><div class="scroll"><table><thead><tr><th>Level</th><th>Field</th><th>Previous</th><th>Current</th><th>Difference</th></tr></thead><tbody id="changes"></tbody></table></div></section>
 <section class="panel"><h2>Cumulative displayed depth</h2><svg id="depth-chart" viewBox="0 0 900 360" role="img" aria-label="Cumulative bid and ask size through each depth level" style="width:100%;height:auto"></svg><p class="small">Bid quantities in green; ask quantities in red. Totals accumulate non-negative stored sizes through each level, not the entire market.</p></section>
 <p class="small">Export another window with python -m lob.dashboard. The page works offline and makes no network requests. Timestamp strings preserve the archive’s picosecond precision. Bookmark the page address to restore the selected source row in this exported file.</p>
@@ -52,7 +52,9 @@ function svgNode(name,attrs,text) {
   return node;
 }
 function restoreRow() {
-  const row=new URLSearchParams(location.hash.slice(1)).get("row");
+  const params=new URLSearchParams(location.hash.slice(1));
+  const row=params.get("row");
+  id("levels").value=["1","5","10"].includes(params.get("levels"))?params.get("levels"):"10";
   const index=row!==null && /^\d+$/.test(row) ? data.frames.findIndex(frame=>String(frame.index)===row) : -1;
   id("position").value=index>=0 ? index : 0;
 }
@@ -117,8 +119,10 @@ function drawChanges(index) {
 function update() {
   id("seek-status").textContent="";
   const index=Number(id("position").value), frame=data.frames[index];
+  const levels=Number(id("levels").value);
   drawChanges(index);drawSpreads(index);drawWindowStats();
-  history.replaceState(null,"",location.pathname+location.search+"#row="+frame.index);
+  const view=new URLSearchParams();view.set("row",frame.index);if(levels!==10)view.set("levels",levels);
+  history.replaceState(null,"",location.pathname+location.search+"#"+view.toString());
   id("position").setAttribute("aria-valuetext",`Source row ${frame.index}, ${frame.time_ps} picoseconds since midnight`);
   id("previous").disabled=index===0;id("next").disabled=index===data.frames.length-1;
   id("time").textContent=`Source row ${frame.index} · ${clockTime(frame.time_ps)} · ${frame.time_ps} picoseconds since midnight`;
@@ -131,11 +135,11 @@ function update() {
     id("quotes").textContent=`Spread ${spread} · Midpoint ${midpoint} · Top-level size imbalance ${imbalance.toFixed(3)}${spread<0 ? " · Crossed quotes" : spread===0 ? " · Locked quotes" : ""}`;
   }
   let bid=0,ask=0;
-  const totals=Array.from({length:10},(_,level)=>{
+  const totals=Array.from({length:levels},(_,level)=>{
     bid+=Math.max(0,frame.depth[level*4+3]);ask+=Math.max(0,frame.depth[level*4+1]);return {bid,ask};
   });
   const chart=id("depth-chart");chart.replaceChildren();
-  const maximum=Math.max(1,totals[9].bid,totals[9].ask);
+  const maximum=Math.max(1,totals[levels-1].bid,totals[levels-1].ask);
   totals.forEach((total,level)=>{
     const y=12+level*34;
     chart.append(svgNode("text",{x:5,y:y+17,"font-size":14},`L${level+1}`));
@@ -143,7 +147,7 @@ function update() {
       chart.append(svgNode("rect",{x:50,y:y+offset,width:total[key]/maximum*740,height:11,fill:colour}),svgNode("text",{x:800,y:y+offset+10,"font-size":13},total[key]));
     }
   });
-  id("depth").replaceChildren(...Array.from({length:10},(_,level)=>{
+  id("depth").replaceChildren(...Array.from({length:levels},(_,level)=>{
     const tr=document.createElement("tr"), offset=level*4;
     const values=[level+1,frame.depth[offset+3],frame.depth[offset+2],frame.depth[offset],frame.depth[offset+1]];
     values.forEach((value,i)=>{const td=document.createElement("td");td.textContent=value;if(i===1||i===2)td.className="bid";if(i===3||i===4)td.className="ask";tr.append(td);});
@@ -175,6 +179,7 @@ id("jump-row").addEventListener("click",()=>{
 });
 id("source-row").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();id("jump-row").click();}});
 id("seek-time").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();id("seek").click();}});
+id("levels").addEventListener("change",()=>{pausePlayback();update();});
 id("position").addEventListener("input",()=>{pausePlayback();update();});
 id("previous").addEventListener("click",()=>{pausePlayback();id("position").value=Math.max(0,Number(id("position").value)-1);update();});
 id("next").addEventListener("click",()=>{pausePlayback();id("position").value=Math.min(data.frames.length-1,Number(id("position").value)+1);update();});

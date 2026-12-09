@@ -124,3 +124,17 @@ class BrowserExplorerTests(unittest.TestCase):
             self.assertTrue(all(row["Time ps"]=="34200000000000001" for row in rows))
             self.assertEqual(rows[-1]["Level"],"10")
             browser.close()
+
+    def test_displayed_depth_levels_are_bookmarked(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page(viewport={"width":390,"height":844})
+            page.goto(Path("results/explorer-demo.html").resolve().as_uri())
+            page.locator("#levels").select_option("5")
+            self.assertEqual(page.locator("#depth tr").count(),5)
+            self.assertEqual(page.locator("#depth-chart rect").count(),10)
+            page.reload()
+            self.assertEqual(page.locator("#levels").input_value(),"5")
+            self.assertEqual(page.locator("#depth tr").count(),5)
+            self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),390)
+            browser.close()

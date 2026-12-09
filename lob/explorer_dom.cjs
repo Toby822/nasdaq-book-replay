@@ -93,3 +93,9 @@ console.log('Window diagnostics keep quote anomalies separate and preserve exact
 
 get('export-depth').click();const depthCsv=downloaded.parts.join('');assert.equal(depthCsv.split('\r\n').length,12);assert(depthCsv.includes('"34200000000000001"'));assert(depthCsv.includes('"Ask price"'));
 console.log('Depth CSV exports all ten raw levels with exact picosecond text.');
+
+get('levels').value='1';get('levels').handlers.change();assert.equal(get('depth').children.length,1);assert.equal(get('depth-chart').children.length,5);assert(location.hash.includes('levels=1'));
+get('export-depth').click();assert.equal(downloaded.parts.join('').split('\r\n').length,12);
+location.hash='#row=2&levels=5';events.hashchange();assert.equal(get('depth').children.length,5);assert.equal(get('depth-chart').children.length,25);
+location.hash='#row=2&levels=99';events.hashchange();assert.equal(get('depth').children.length,10);
+console.log('Displayed depth controls restore safely without truncating exported source data.');
