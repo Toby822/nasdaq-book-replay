@@ -75,3 +75,8 @@ get('source-row').value='0004';get('jump-row').click();assert.equal(Number(get('
 get('source-row').value='9007199254740993000';get('jump-row').click();assert.equal(Number(get('position').value),4);assert(get('seek-status').textContent.includes('outside'));
 get('source-row').value='1.5';get('jump-row').click();assert(get('seek-status').textContent.includes('integer'));
 console.log('Exact source-row jumps reject out-of-window and fractional indices without moving.');
+
+const before=Array(40).fill(0),after=before.slice();after[3]=12;after[38]=-999999999;
+const differences=vm.runInContext('changedFields',context)({depth:before},{depth:after});assert.equal(differences.length,2);assert.equal(differences[0].field,'Bid size');assert.equal(differences[1].level,10);
+get('position').value=0;get('position').handlers.input();assert.equal(get('changes').children.length,0);assert(get('changes-status').textContent.includes('No preceding'));
+console.log('Snapshot differences retain raw sentinels and do not invent a prior window state.');

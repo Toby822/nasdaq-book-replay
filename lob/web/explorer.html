@@ -5,6 +5,7 @@
 <section class="panel"><h2>Find a snapshot</h2><div class="controls"><label class="grow">Picoseconds or HH:MM:SS<input id="seek-time" type="text" placeholder="34200000000000001"></label><label>Match<select id="seek-mode"><option value="at">At or before</option><option value="before">Strictly before</option></select></label><button id="seek" type="button">Find timestamp</button></div><div class="controls"><label class="grow">Source row index<input id="source-row" type="text" inputmode="numeric" placeholder="Exact archive row index"></label><button id="jump-row" type="button">Go to source row</button></div><p id="seek-status" class="small" role="status"></p><p class="small">Search covers only this exported window. Equal timestamps retain archive row order.</p></section>
 <section class="panel"><h2>Best-quote summary</h2><p id="quotes" role="status"></p><p class="small">Spread and midpoint use raw integer price units. Quantities refer only to the first displayed level. Locked and crossed quotes are flagged, not repaired.</p></section>
 <section class="panel"><h2>Ten-level depth</h2><p class="small">Prices are original integer source units; sizes are the stored quantities. Missing-level sentinels are shown as stored, without inventing quotes.</p><div class="scroll"><table><thead><tr><th scope="col">Level</th><th scope="col">Bid size</th><th scope="col">Bid price</th><th scope="col">Ask price</th><th scope="col">Ask size</th></tr></thead><tbody id="depth"></tbody></table></div></section>
+<section class="panel"><h2>Changes from preceding cached snapshot</h2><p id="changes-status" class="small" role="status"></p><p class="small">Raw stored-field differences at each level, not inferred order events. Price levels can move between rows. No state before this exported window is assumed.</p><div class="scroll"><table><thead><tr><th>Level</th><th>Field</th><th>Previous</th><th>Current</th><th>Difference</th></tr></thead><tbody id="changes"></tbody></table></div></section>
 <section class="panel"><h2>Cumulative displayed depth</h2><svg id="depth-chart" viewBox="0 0 900 360" role="img" aria-label="Cumulative bid and ask size through each depth level" style="width:100%;height:auto"></svg><p class="small">Bid quantities in green; ask quantities in red. Totals accumulate non-negative stored sizes through each level, not the entire market.</p></section>
 <p class="small">Export another window with python -m lob.dashboard. The page works offline and makes no network requests. Timestamp strings preserve the archive’s picosecond precision. Bookmark the page address to restore the selected source row in this exported file.</p>
 </main><script>
@@ -57,9 +58,23 @@ function clockTime(picoseconds) {
   const pad=value=>String(value).padStart(2,"0");
   return `${pad(seconds/3600n)}:${pad(seconds/60n%60n)}:${pad(seconds%60n)}.${String(stamp%1000000000000n).padStart(12,"0")}`;
 }
+function changedFields(previous,current) {
+  if(!previous)return [];
+  const fields=["Ask price","Ask size","Bid price","Bid size"];
+  return current.depth.flatMap((value,index)=>value===previous.depth[index]?[]:[{level:Math.floor(index/4)+1,field:fields[index%4],previous:previous.depth[index],current:value,difference:value-previous.depth[index]}]);
+}
+function drawChanges(index) {
+  const previous=data.frames[index-1],frame=data.frames[index],changes=changedFields(previous,frame);
+  id("changes-status").textContent=previous?`${changes.length} changed fields from source row ${previous.index} to ${frame.index}.`:"No preceding snapshot inside this exported window.";
+  id("changes").replaceChildren(...changes.map(change=>{
+    const tr=document.createElement("tr");
+    for(const value of [change.level,change.field,change.previous,change.current,change.difference]){const td=document.createElement("td");td.textContent=value;tr.append(td);}return tr;
+  }));
+}
 function update() {
   id("seek-status").textContent="";
   const index=Number(id("position").value), frame=data.frames[index];
+  drawChanges(index);
   history.replaceState(null,"",location.pathname+location.search+"#row="+frame.index);
   id("position").setAttribute("aria-valuetext",`Source row ${frame.index}, ${frame.time_ps} picoseconds since midnight`);
   id("previous").disabled=index===0;id("next").disabled=index===data.frames.length-1;

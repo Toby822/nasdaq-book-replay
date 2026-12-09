@@ -71,3 +71,15 @@ class BrowserExplorerTests(unittest.TestCase):
             self.assertIn("outside",page.locator("#seek-status").inner_text())
             self.assertIn("Source row 4",page.locator("#time").inner_text())
             browser.close()
+
+    def test_preceding_snapshot_changes(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page(viewport={"width":390,"height":844})
+            page.goto(Path("results/explorer-demo.html").resolve().as_uri())
+            self.assertEqual(page.locator("#changes tr").count(),0)
+            page.locator("#next").click()
+            self.assertEqual(page.locator("#changes tr").count(),10)
+            self.assertTrue(all(text=="Ask size" for text in page.locator("#changes tr td:nth-child(2)").all_text_contents()))
+            self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),390)
+            browser.close()
