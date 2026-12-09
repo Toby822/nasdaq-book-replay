@@ -83,3 +83,14 @@ class BrowserExplorerTests(unittest.TestCase):
             self.assertTrue(all(text=="Ask size" for text in page.locator("#changes tr td:nth-child(2)").all_text_contents()))
             self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),390)
             browser.close()
+
+    def test_spread_plot_selects_a_snapshot(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page(viewport={"width":390,"height":844})
+            page.goto(Path("results/explorer-demo.html").resolve().as_uri())
+            self.assertEqual(page.locator("#spread-chart circle").count(),5)
+            page.get_by_role("button",name="Inspect source row 3, spread 200",exact=True).click()
+            self.assertIn("Source row 3",page.locator("#time").inner_text())
+            self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),390)
+            browser.close()

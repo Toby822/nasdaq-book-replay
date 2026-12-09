@@ -80,3 +80,8 @@ const before=Array(40).fill(0),after=before.slice();after[3]=12;after[38]=-99999
 const differences=vm.runInContext('changedFields',context)({depth:before},{depth:after});assert.equal(differences.length,2);assert.equal(differences[0].field,'Bid size');assert.equal(differences[1].level,10);
 get('position').value=0;get('position').handlers.input();assert.equal(get('changes').children.length,0);assert(get('changes-status').textContent.includes('No preceding'));
 console.log('Snapshot differences retain raw sentinels and do not invent a prior window state.');
+
+const quote=vm.runInContext('quoteState',context);
+assert.equal(quote({depth:[100,1,101,1]}).status,'crossed');assert.equal(quote({depth:[100,1,100,1]}).status,'locked');assert.equal(quote({depth:[100,0,99,1]}).status,'unavailable');
+const points=get('spread-chart').children.filter(node=>node.handlers.click);assert.equal(points.length,4);points[1].click();assert.equal(Number(get('position').value),2);
+console.log('Spread plots flag quote states, omit empty quotes and preserve source-row selection.');
