@@ -1,4 +1,5 @@
 """Check exact timestamp seeks, JSON downloads and playback in an actual browser."""
+import csv
 import json
 from pathlib import Path
 import tempfile
@@ -104,4 +105,22 @@ class BrowserExplorerTests(unittest.TestCase):
             self.assertIn("5 normal",text)
             self.assertIn("3 picoseconds",text)
             self.assertIn("mean 200.00",text)
+            browser.close()
+
+    def test_depth_csv_preserves_exact_timestamp(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page(accept_downloads=True)
+            page.goto(Path("results/explorer-demo.html").resolve().as_uri())
+            page.locator("#source-row").fill("2")
+            page.locator("#jump-row").click()
+            with page.expect_download() as download:
+                page.locator("#export-depth").click()
+            with tempfile.TemporaryDirectory() as folder:
+                path=Path(folder)/"depth.csv"
+                download.value.save_as(path)
+                with path.open(encoding="utf-8-sig",newline="") as stream:rows=list(csv.DictReader(stream))
+            self.assertEqual(len(rows),10)
+            self.assertTrue(all(row["Time ps"]=="34200000000000001" for row in rows))
+            self.assertEqual(rows[-1]["Level"],"10")
             browser.close()

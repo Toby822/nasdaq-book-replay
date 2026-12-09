@@ -90,3 +90,6 @@ const stats=vm.runInContext('windowQuoteStats',context)([{depth:[101,1,99,1]},{d
 assert.equal(stats.eligible,2);assert.equal(stats.minimum,0);assert.equal(stats.maximum,2);assert.equal(stats.mean,1);assert.equal(stats.counts.crossed,1);assert.equal(stats.counts.unavailable,1);
 assert(get('window-stats').textContent.includes('3 picoseconds'));
 console.log('Window diagnostics keep quote anomalies separate and preserve exact timestamp spans.');
+
+get('export-depth').click();const depthCsv=downloaded.parts.join('');assert.equal(depthCsv.split('\r\n').length,12);assert(depthCsv.includes('"34200000000000001"'));assert(depthCsv.includes('"Ask price"'));
+console.log('Depth CSV exports all ten raw levels with exact picosecond text.');
