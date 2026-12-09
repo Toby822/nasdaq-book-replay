@@ -99,3 +99,9 @@ get('export-depth').click();assert.equal(downloaded.parts.join('').split('\r\n')
 location.hash='#row=2&levels=5';events.hashchange();assert.equal(get('depth').children.length,5);assert.equal(get('depth-chart').children.length,25);
 location.hash='#row=2&levels=99';events.hashchange();assert.equal(get('depth').children.length,10);
 console.log('Displayed depth controls restore safely without truncating exported source data.');
+
+get('condition').value='unavailable';get('condition').handlers.change();assert.equal(get('window-index').children.length,1);assert.equal(Number(get('position').value),2);
+get('window-index').children[0].children[0].children[0].click();assert.equal(Number(get('position').value),0);assert(location.hash.includes('condition=unavailable'));
+get('condition').value='locked';get('condition').handlers.change();assert.equal(get('window-index').children.length,0);assert.equal(Number(get('position').value),0);
+location.hash='#row=2&condition=normal&levels=5';events.hashchange();assert.equal(get('window-index').children.length,4);assert.equal(get('depth').children.length,5);
+console.log('Quote-condition indices find anomalies, preserve the current selection and restore bookmarks.');

@@ -138,3 +138,19 @@ class BrowserExplorerTests(unittest.TestCase):
             self.assertEqual(page.locator("#depth tr").count(),5)
             self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),390)
             browser.close()
+
+    def test_quote_condition_index_preserves_selection(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page()
+            page.goto(Path("results/explorer-demo.html").resolve().as_uri())
+            self.assertEqual(page.locator("#window-index tr").count(),5)
+            page.locator("#window-index button").nth(4).click()
+            self.assertIn("Source row 4",page.locator("#time").inner_text())
+            page.locator("#condition").select_option("unavailable")
+            self.assertEqual(page.locator("#window-index tr").count(),0)
+            self.assertIn("Source row 4",page.locator("#time").inner_text())
+            page.reload()
+            self.assertEqual(page.locator("#condition").input_value(),"unavailable")
+            self.assertIn("Source row 4",page.locator("#time").inner_text())
+            browser.close()
