@@ -57,3 +57,17 @@ class BrowserExplorerTests(unittest.TestCase):
             self.assertIn("00–23 hours",page.locator("#seek-status").inner_text())
             self.assertIn("Source row 2",page.locator("#time").inner_text())
             browser.close()
+
+    def test_source_row_jump_and_out_of_window(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page()
+            page.goto(Path("results/explorer-demo.html").resolve().as_uri())
+            page.locator("#source-row").fill("4")
+            page.locator("#source-row").press("Enter")
+            self.assertIn("Source row 4",page.locator("#time").inner_text())
+            page.locator("#source-row").fill("999999999999999999999")
+            page.locator("#jump-row").click()
+            self.assertIn("outside",page.locator("#seek-status").inner_text())
+            self.assertIn("Source row 4",page.locator("#time").inner_text())
+            browser.close()

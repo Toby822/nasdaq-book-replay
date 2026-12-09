@@ -70,3 +70,8 @@ assert.equal(vm.runInContext('parseTimestamp("23:59:59.999999999999")',context),
 for(const invalid of ['24:00:00','09:60:00','09:30:60','09:30:00.1234567890123'])assert.equal(vm.runInContext('parseTimestamp',context)(invalid),null);
 get('seek-time').value='09:30:00.000000000001';get('seek-mode').value='at';get('seek').click();assert.equal(Number(get('position').value),2);
 console.log('Clock-formatted queries retain exact picoseconds and reject invalid clock values.');
+
+get('source-row').value='0004';get('jump-row').click();assert.equal(Number(get('position').value),4);
+get('source-row').value='9007199254740993000';get('jump-row').click();assert.equal(Number(get('position').value),4);assert(get('seek-status').textContent.includes('outside'));
+get('source-row').value='1.5';get('jump-row').click();assert(get('seek-status').textContent.includes('integer'));
+console.log('Exact source-row jumps reject out-of-window and fractional indices without moving.');
