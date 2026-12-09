@@ -94,3 +94,14 @@ class BrowserExplorerTests(unittest.TestCase):
             self.assertIn("Source row 3",page.locator("#time").inner_text())
             self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),390)
             browser.close()
+
+    def test_window_quote_diagnostics(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page()
+            page.goto(Path("results/explorer-demo.html").resolve().as_uri())
+            text=page.locator("#window-stats").inner_text()
+            self.assertIn("5 normal",text)
+            self.assertIn("3 picoseconds",text)
+            self.assertIn("mean 200.00",text)
+            browser.close()

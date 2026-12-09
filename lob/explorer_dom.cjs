@@ -85,3 +85,8 @@ const quote=vm.runInContext('quoteState',context);
 assert.equal(quote({depth:[100,1,101,1]}).status,'crossed');assert.equal(quote({depth:[100,1,100,1]}).status,'locked');assert.equal(quote({depth:[100,0,99,1]}).status,'unavailable');
 const points=get('spread-chart').children.filter(node=>node.handlers.click);assert.equal(points.length,4);points[1].click();assert.equal(Number(get('position').value),2);
 console.log('Spread plots flag quote states, omit empty quotes and preserve source-row selection.');
+
+const stats=vm.runInContext('windowQuoteStats',context)([{depth:[101,1,99,1]},{depth:[100,1,100,1]},{depth:[99,1,100,1]},{depth:[101,0,99,1]}]);
+assert.equal(stats.eligible,2);assert.equal(stats.minimum,0);assert.equal(stats.maximum,2);assert.equal(stats.mean,1);assert.equal(stats.counts.crossed,1);assert.equal(stats.counts.unavailable,1);
+assert(get('window-stats').textContent.includes('3 picoseconds'));
+console.log('Window diagnostics keep quote anomalies separate and preserve exact timestamp spans.');

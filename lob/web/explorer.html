@@ -4,6 +4,7 @@
 <section class="panel"><div class="controls"><button id="play" type="button">Play</button><label>Playback interval<select id="speed"><option value="1000">1 second per snapshot</option><option value="300">0.3 seconds per snapshot</option><option value="100">0.1 seconds per snapshot</option></select></label><button id="previous" type="button">Previous snapshot</button><label class="grow">Window position<input id="position" type="range" min="0" step="1" value="0"></label><button id="next" type="button">Next snapshot</button></div><div class="controls"><button id="export-snapshot" type="button">Export snapshot JSON</button><button id="export-window" type="button">Export window JSON</button></div><p class="small">Playback advances at a fixed visual interval, not the original market clock.</p><p id="window" class="small"></p><p id="time" role="status"></p></section>
 <section class="panel"><h2>Find a snapshot</h2><div class="controls"><label class="grow">Picoseconds or HH:MM:SS<input id="seek-time" type="text" placeholder="34200000000000001"></label><label>Match<select id="seek-mode"><option value="at">At or before</option><option value="before">Strictly before</option></select></label><button id="seek" type="button">Find timestamp</button></div><div class="controls"><label class="grow">Source row index<input id="source-row" type="text" inputmode="numeric" placeholder="Exact archive row index"></label><button id="jump-row" type="button">Go to source row</button></div><p id="seek-status" class="small" role="status"></p><p class="small">Search covers only this exported window. Equal timestamps retain archive row order.</p></section>
 <section class="panel"><h2>Best-quote summary</h2><p id="quotes" role="status"></p><p class="small">Spread and midpoint use raw integer price units. Quantities refer only to the first displayed level. Locked and crossed quotes are flagged, not repaired.</p></section>
+<section class="panel"><h2>Exported-window quote diagnostics</h2><p id="window-stats" role="status"></p><p class="small">Spread statistics give each normal or locked cached snapshot equal weight. Crossed and unavailable quotes are counted separately and excluded from these statistics. No duration weighting or whole-session coverage is implied.</p></section>
 <section class="panel"><h2>Spread across the exported window</h2><svg id="spread-chart" viewBox="0 0 1000 300" role="img" aria-label="Raw best-quote spreads in source-row order" style="width:100%;height:auto"></svg><p class="small">Rows are evenly spaced by archive order, not elapsed market time. Select a point to inspect that snapshot. Missing or empty best quotes are omitted, crossed spreads remain negative.</p></section>
 <section class="panel"><h2>Ten-level depth</h2><p class="small">Prices are original integer source units; sizes are the stored quantities. Missing-level sentinels are shown as stored, without inventing quotes.</p><div class="scroll"><table><thead><tr><th scope="col">Level</th><th scope="col">Bid size</th><th scope="col">Bid price</th><th scope="col">Ask price</th><th scope="col">Ask size</th></tr></thead><tbody id="depth"></tbody></table></div></section>
 <section class="panel"><h2>Changes from preceding cached snapshot</h2><p id="changes-status" class="small" role="status"></p><p class="small">Raw stored-field differences at each level, not inferred order events. Price levels can move between rows. No state before this exported window is assumed.</p><div class="scroll"><table><thead><tr><th>Level</th><th>Field</th><th>Previous</th><th>Current</th><th>Difference</th></tr></thead><tbody id="changes"></tbody></table></div></section>
@@ -65,6 +66,17 @@ function quoteState(frame) {
   const spread=askPrice-bidPrice;
   return {status:spread<0?"crossed":spread===0?"locked":"normal",spread,midpoint:(askPrice+bidPrice)/2};
 }
+function windowQuoteStats(frames) {
+  const quotes=frames.map(quoteState),counts={normal:0,locked:0,crossed:0,unavailable:0};
+  for(const quote of quotes)counts[quote.status]++;
+  const spreads=quotes.filter(q=>q.status==="normal"||q.status==="locked").map(q=>q.spread);
+  return {counts,eligible:spreads.length,minimum:spreads.length?Math.min(...spreads):null,maximum:spreads.length?Math.max(...spreads):null,mean:spreads.length?spreads.reduce((n,x)=>n+x,0)/spreads.length:null};
+}
+function drawWindowStats() {
+  const stats=windowQuoteStats(data.frames),c=stats.counts;
+  const span=BigInt(data.frames[data.frames.length-1].time_ps)-BigInt(data.frames[0].time_ps);
+  id("window-stats").textContent=`${data.frames.length} snapshots · ${c.normal} normal · ${c.locked} locked · ${c.crossed} crossed · ${c.unavailable} unavailable. First-to-last cached time span ${span} picoseconds. `+(stats.eligible?`Eligible spread min ${stats.minimum}, mean ${stats.mean.toFixed(2)}, max ${stats.maximum} raw price units from ${stats.eligible} snapshots.`:"No eligible spreads for summary statistics.");
+}
 function drawSpreads(selected) {
   const chart=id("spread-chart");chart.replaceChildren();
   const values=data.frames.map(quoteState),valid=values.filter(row=>row.spread!==null);
@@ -97,7 +109,7 @@ function drawChanges(index) {
 function update() {
   id("seek-status").textContent="";
   const index=Number(id("position").value), frame=data.frames[index];
-  drawChanges(index);drawSpreads(index);
+  drawChanges(index);drawSpreads(index);drawWindowStats();
   history.replaceState(null,"",location.pathname+location.search+"#row="+frame.index);
   id("position").setAttribute("aria-valuetext",`Source row ${frame.index}, ${frame.time_ps} picoseconds since midnight`);
   id("previous").disabled=index===0;id("next").disabled=index===data.frames.length-1;
