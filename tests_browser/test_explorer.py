@@ -42,3 +42,18 @@ class BrowserExplorerTests(unittest.TestCase):
             self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),390)
             self.assertEqual(errors,[])
             browser.close()
+
+
+    def test_clock_query_with_picosecond_precision(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page()
+            page.goto(Path("results/explorer-demo.html").resolve().as_uri())
+            page.locator("#seek-time").fill("09:30:00.000000000001")
+            page.locator("#seek-time").press("Enter")
+            self.assertIn("Source row 2",page.locator("#time").inner_text())
+            page.locator("#seek-time").fill("24:00:00")
+            page.locator("#seek").click()
+            self.assertIn("00–23 hours",page.locator("#seek-status").inner_text())
+            self.assertIn("Source row 2",page.locator("#time").inner_text())
+            browser.close()

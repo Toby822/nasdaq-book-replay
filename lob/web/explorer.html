@@ -2,7 +2,7 @@
 <style>*{box-sizing:border-box}body{margin:0;background:#f5f7f9;color:#172b3a;font:16px/1.5 system-ui,sans-serif}main{max-width:1100px;margin:30px auto;padding:0 18px}header{background:#172b3a;color:white;padding:28px;border-radius:10px}h1{font-size:clamp(1.8rem,5vw,2.6rem);line-height:1.2;margin:0 0 12px}h2{font-size:1.15rem;margin:0 0 12px}.panel{background:white;padding:20px;border:1px solid #dbe4e9;border-radius:10px;margin:18px 0}.controls{display:flex;gap:14px;align-items:end;flex-wrap:wrap}label{display:grid;gap:5px;font-weight:650;font-size:.875rem}.grow{flex:1 1 220px}input,select,button{font:inherit;min-height:44px;padding:8px;border:1px solid #9badb9;border-radius:5px;background:white;color:inherit}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid #317fba;outline-offset:3px}.small{font-size:.875rem;color:#496170}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:520px}th,td{text-align:right;padding:9px;border-bottom:1px solid #e1e8ed;font-variant-numeric:tabular-nums}th{background:#f1f5f7}th:first-child,td:first-child{text-align:left}.bid{color:#087263}.ask{color:#a63f39}#time{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}@media(max-width:600px){main{padding:0 12px;margin:16px auto}header,.panel{padding:16px}.controls label{flex-basis:100%}}</style></head><body><main>
 <header><h1>Order book replay explorer</h1><p id="label"></p><p>Inspect decoded snapshots in a bounded archive window. This is a saved-data viewer, not a live market feed.</p></header>
 <section class="panel"><div class="controls"><button id="play" type="button">Play</button><label>Playback interval<select id="speed"><option value="1000">1 second per snapshot</option><option value="300">0.3 seconds per snapshot</option><option value="100">0.1 seconds per snapshot</option></select></label><button id="previous" type="button">Previous snapshot</button><label class="grow">Window position<input id="position" type="range" min="0" step="1" value="0"></label><button id="next" type="button">Next snapshot</button></div><div class="controls"><button id="export-snapshot" type="button">Export snapshot JSON</button><button id="export-window" type="button">Export window JSON</button></div><p class="small">Playback advances at a fixed visual interval, not the original market clock.</p><p id="window" class="small"></p><p id="time" role="status"></p></section>
-<section class="panel"><h2>Find a snapshot</h2><div class="controls"><label class="grow">Picoseconds since midnight<input id="seek-time" type="text" inputmode="numeric" placeholder="34200000000000001"></label><label>Match<select id="seek-mode"><option value="at">At or before</option><option value="before">Strictly before</option></select></label><button id="seek" type="button">Find timestamp</button></div><p id="seek-status" class="small" role="status"></p><p class="small">Search covers only this exported window. Equal timestamps retain archive row order.</p></section>
+<section class="panel"><h2>Find a snapshot</h2><div class="controls"><label class="grow">Picoseconds or HH:MM:SS<input id="seek-time" type="text" placeholder="34200000000000001"></label><label>Match<select id="seek-mode"><option value="at">At or before</option><option value="before">Strictly before</option></select></label><button id="seek" type="button">Find timestamp</button></div><p id="seek-status" class="small" role="status"></p><p class="small">Search covers only this exported window. Equal timestamps retain archive row order.</p></section>
 <section class="panel"><h2>Best-quote summary</h2><p id="quotes" role="status"></p><p class="small">Spread and midpoint use raw integer price units. Quantities refer only to the first displayed level. Locked and crossed quotes are flagged, not repaired.</p></section>
 <section class="panel"><h2>Ten-level depth</h2><p class="small">Prices are original integer source units; sizes are the stored quantities. Missing-level sentinels are shown as stored, without inventing quotes.</p><div class="scroll"><table><thead><tr><th scope="col">Level</th><th scope="col">Bid size</th><th scope="col">Bid price</th><th scope="col">Ask price</th><th scope="col">Ask size</th></tr></thead><tbody id="depth"></tbody></table></div></section>
 <section class="panel"><h2>Cumulative displayed depth</h2><svg id="depth-chart" viewBox="0 0 900 360" role="img" aria-label="Cumulative bid and ask size through each depth level" style="width:100%;height:auto"></svg><p class="small">Bid quantities in green; ask quantities in red. Totals accumulate non-negative stored sizes through each level, not the entire market.</p></section>
@@ -46,6 +46,12 @@ function restoreRow() {
   id("position").value=index>=0 ? index : 0;
 }
 window.addEventListener("hashchange",()=>{pausePlayback();restoreRow();update();});
+function parseTimestamp(value) {
+  if(/^\d+$/.test(value))return BigInt(value);
+  const match=/^(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,12}))?$/.exec(value);
+  if(!match||Number(match[1])>23||Number(match[2])>59||Number(match[3])>59)return null;
+  return (BigInt(match[1])*3600n+BigInt(match[2])*60n+BigInt(match[3]))*1000000000000n+BigInt((match[4]||"").padEnd(12,"0"));
+}
 function clockTime(picoseconds) {
   const stamp=BigInt(picoseconds), seconds=stamp/1000000000000n;
   const pad=value=>String(value).padStart(2,"0");
@@ -89,8 +95,8 @@ function update() {
 id("seek").addEventListener("click",()=>{
   pausePlayback();
   const value=id("seek-time").value.trim();
-  if (!/^\d+$/.test(value)) { id("seek-status").textContent="Enter an integer picosecond timestamp.";return; }
-  const time=BigInt(value), before=id("seek-mode").value==="before";
+  const time=parseTimestamp(value), before=id("seek-mode").value==="before";
+  if(time===null){id("seek-status").textContent="Enter integer picoseconds or HH:MM:SS with up to 12 fractional digits (00–23 hours).";return;}
   let low=0,high=data.frames.length;
   while(low<high) {
     const mid=Math.floor((low+high)/2), stamp=BigInt(data.frames[mid].time_ps);
@@ -100,10 +106,12 @@ id("seek").addEventListener("click",()=>{
   id("position").value=low-1;update();
   id("seek-status").textContent=`Matched source row ${data.frames[low-1].index} within this exported window.`;
 });
+id("seek-time").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();id("seek").click();}});
 id("position").addEventListener("input",()=>{pausePlayback();update();});
 id("previous").addEventListener("click",()=>{pausePlayback();id("position").value=Math.max(0,Number(id("position").value)-1);update();});
 id("next").addEventListener("click",()=>{pausePlayback();id("position").value=Math.min(data.frames.length-1,Number(id("position").value)+1);update();});
 restoreRow();
 update();
 </script></body></html>
+
 
