@@ -224,3 +224,18 @@ class BrowserExplorerTests(unittest.TestCase):
             self.assertEqual(rows[-1]["Cumulative ask size"],"165")
             self.assertEqual(rows[-1]["Size imbalance"],"0")
             browser.close()
+
+    def test_print_report_preserves_snapshot_and_window_scope(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page()
+            page.goto(Path("results/explorer-demo.html").resolve().as_uri()+"#row=2&levels=5&condition=normal")
+            page.emulate_media(media="print")
+            self.assertFalse(page.locator("#play").is_visible())
+            self.assertFalse(page.locator("#export-depth").is_visible())
+            self.assertTrue(page.locator("#depth").is_visible())
+            self.assertTrue(page.locator("#spread-chart").is_visible())
+            context=page.locator("#report-context").inner_text()
+            self.assertIn("34200000000000001",context);self.assertIn("5 levels",context)
+            self.assertIn("normal, page 1",context);self.assertIn("Synthetic",context)
+            pdf=page.pdf(print_background=True);self.assertTrue(pdf.startswith(b"%PDF-"));self.assertGreater(len(pdf),1000)
+            browser.close()

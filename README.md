@@ -93,3 +93,5 @@ Export matching quote diagnostics CSV to analyse every matching cached snapshot,
 Export stored-field differences CSV to retain every changed field with both source-row indices and exact timestamps, including tied timestamps. The first cached snapshot has no known predecessor, so export is disabled there. These are raw field differences, not inferred orders or trades.
 
 The cumulative-depth table shows positive stored-size totals and their bid/ask imbalance through each displayed level. An all-zero total has undefined imbalance. Its CSV always retains all ten levels and exact timestamps. This is a stored-size diagnostic, not a claim of executable liquidity, complete market depth or predictive trading value.
+
+Print / save report as PDF pauses playback and retains the selected source row, exact timestamp, level count, quote filter, current index page and exported-window bounds. Print tables preserve data-bearing row buttons. The report distinguishes snapshot diagnostics from window statistics and explicitly limits the printed index to its current page. It does not print every cached snapshot.

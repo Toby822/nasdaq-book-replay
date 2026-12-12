@@ -138,3 +138,9 @@ get('levels').value='1';get('levels').handlers.change();assert.equal(get('profil
 get('export-profile').click();assert.equal(downloaded.parts.join('').split('\r\n').length,12);
 const profile=vm.runInContext('depthProfile(data.frames[2])',context);assert.equal(profile[9].bid,165);assert.equal(profile[9].ask,165);assert.equal(profile[9].imbalance,0);
 console.log('Cumulative depth profiles conserve all ten stored levels and leave empty imbalance undefined.');
+
+let printed=0;context.window.print=()=>{printed++;};get('play').click();assert.notEqual(tick,null);
+get('print-view').click();assert.equal(printed,1);assert.equal(tick,null);
+assert(get('report-context').textContent.includes('Displayed depth: 1 levels'));
+assert(get('report-context').textContent.includes('34200000000000001'));
+console.log('Printable reports pause playback and identify exact snapshot, depth and index scope.');
