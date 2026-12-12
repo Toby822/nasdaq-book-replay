@@ -239,3 +239,17 @@ class BrowserExplorerTests(unittest.TestCase):
             self.assertIn("normal, page 1",context);self.assertIn("Synthetic",context)
             pdf=page.pdf(print_background=True);self.assertTrue(pdf.startswith(b"%PDF-"));self.assertGreater(len(pdf),1000)
             browser.close()
+
+    def test_pinned_baseline_survives_navigation_and_clears(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page()
+            page.goto(Path("results/explorer-demo.html").resolve().as_uri())
+            page.locator("#pin-baseline").click()
+            page.locator("#source-row").fill("4");page.locator("#jump-row").click()
+            self.assertIn("Baseline row 0",page.locator("#baseline-status").inner_text())
+            self.assertEqual(page.locator("#baseline-changes tr").count(),10)
+            self.assertTrue(all(x=="4" for x in page.locator("#baseline-changes td:last-child").all_text_contents()))
+            page.locator("#clear-baseline").click()
+            self.assertEqual(page.locator("#baseline-changes tr").count(),0)
+            self.assertTrue(page.locator("#export-baseline").is_disabled())
+            browser.close()

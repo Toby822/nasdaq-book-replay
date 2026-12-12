@@ -144,3 +144,11 @@ get('print-view').click();assert.equal(printed,1);assert.equal(tick,null);
 assert(get('report-context').textContent.includes('Displayed depth: 1 levels'));
 assert(get('report-context').textContent.includes('34200000000000001'));
 console.log('Printable reports pause playback and identify exact snapshot, depth and index scope.');
+
+get('position').value=1;get('position').handlers.input();get('pin-baseline').click();
+get('position').value=4;get('position').handlers.input();assert.equal(get('baseline-changes').children.length,10);
+assert(get('baseline-status').textContent.includes('Baseline row 1'));get('export-baseline').click();
+assert(downloaded.parts.join('').includes('"Ask size","11","14","3"'));
+get('position').value=1;get('position').handlers.input();assert.equal(get('baseline-changes').children.length,0);
+get('clear-baseline').click();assert.equal(get('export-baseline').disabled,true);
+console.log('Pinned baselines compare non-adjacent snapshots without changing archive data.');

@@ -10,6 +10,7 @@
 <section class="panel"><h2>Spread across the exported window</h2><svg id="spread-chart" viewBox="0 0 1000 300" role="img" aria-label="Raw best-quote spreads in source-row order" style="width:100%;height:auto"></svg><p class="small">Rows are evenly spaced by archive order, not elapsed market time. Select a point to inspect that snapshot. Missing or empty best quotes are omitted, crossed spreads remain negative.</p></section>
 <section class="panel"><h2>Stored depth levels</h2><label>Displayed levels<select id="levels"><option value="1">Best level only</option><option value="5">First five levels</option><option value="10" selected>All ten levels</option></select></label><p class="small">Prices are original integer source units; sizes are the stored quantities. CSV always exports all ten stored levels. Import Time ps as text in spreadsheets to avoid their integer-precision limits. Missing-level sentinels are shown as stored, without inventing quotes.</p><div class="scroll"><table><thead><tr><th scope="col">Level</th><th scope="col">Bid size</th><th scope="col">Bid price</th><th scope="col">Ask price</th><th scope="col">Ask size</th></tr></thead><tbody id="depth"></tbody></table></div></section>
 <section class="panel"><h2>Changes from preceding cached snapshot</h2><button id="export-changes" type="button">Export stored-field differences CSV</button><p id="changes-status" class="small" role="status"></p><p class="small">Raw stored-field differences at each level, not inferred order events. Price levels can move between rows. No state before this exported window is assumed.</p><div class="scroll"><table><thead><tr><th>Level</th><th>Field</th><th>Previous</th><th>Current</th><th>Difference</th></tr></thead><tbody id="changes"></tbody></table></div></section>
+<section class="panel"><h2>Compare with a pinned snapshot</h2><div class="controls"><button id="pin-baseline" type="button">Pin current snapshot</button><button id="clear-baseline" type="button">Clear baseline</button></div><button id="export-baseline" type="button">Export baseline differences CSV</button><p id="baseline-status" role="status"></p><p class="small">Current minus baseline, comparing stored fields at the same level positions. This is not order-flow attribution. The pinned baseline stays in this open page only and resets on reload.</p><div class="scroll"><table><thead><tr><th>Level</th><th>Field</th><th>Baseline</th><th>Current</th><th>Difference</th></tr></thead><tbody id="baseline-changes"></tbody></table></div></section>
 <section class="panel"><h2>Cumulative displayed depth</h2><button id="export-profile" type="button">Export cumulative depth profile CSV</button><div class="scroll"><table><thead><tr><th>Through level</th><th>Cumulative bid size</th><th>Cumulative ask size</th><th>Size imbalance</th></tr></thead><tbody id="profile"></tbody></table></div><p class="small">Imbalance = (bid − ask) / (bid + ask), blank when both totals are zero. These are sums of non-negative stored sizes regardless of price sentinels, not executable liquidity or a trading signal. The display follows the level selector; export always includes ten levels.</p><svg id="depth-chart" viewBox="0 0 900 360" role="img" aria-label="Cumulative bid and ask size through each depth level" style="width:100%;height:auto"></svg><p class="small">Bid quantities in green; ask quantities in red. Totals accumulate non-negative stored sizes through each level, not the entire market.</p></section>
 <p class="small">Export another window with python -m lob.dashboard. The page works offline and makes no network requests. Timestamp strings preserve the archive’s picosecond precision. Bookmark the page address to restore the selected source row in this exported file.</p>
 </main><script>
@@ -156,6 +157,22 @@ function drawChanges(index) {
     for(const value of [change.level,change.field,change.previous,change.current,change.difference]){const td=document.createElement("td");td.textContent=value;tr.append(td);}return tr;
   }));
 }
+let baseline=null;
+id("pin-baseline").addEventListener("click",()=>{pausePlayback();baseline=data.frames[Number(id("position").value)];update();});
+id("clear-baseline").addEventListener("click",()=>{pausePlayback();baseline=null;update();});
+function drawBaseline(current) {
+  id("clear-baseline").disabled=!baseline;id("export-baseline").disabled=!baseline;
+  const changes=changedFields(baseline,current);
+  id("baseline-status").textContent=baseline?`Baseline row ${baseline.index} (${baseline.time_ps} ps) to current row ${current.index} (${current.time_ps} ps): ${changes.length} changed fields.`:"No pinned baseline. Pin a snapshot, then navigate to another row.";
+  id("baseline-changes").replaceChildren(...changes.map(change=>{
+    const tr=document.createElement("tr");for(const value of [change.level,change.field,change.previous,change.current,change.difference]){const td=document.createElement("td");td.textContent=value;tr.append(td);}return tr;
+  }));
+}
+id("export-baseline").addEventListener("click",()=>{
+  if(!baseline)return;
+  const current=data.frames[Number(id("position").value)];
+  downloadCsv([["Baseline source row","Baseline time ps","Current source row","Current time ps","Level","Field","Baseline","Current","Difference"],...changedFields(baseline,current).map(c=>[baseline.index,baseline.time_ps,current.index,current.time_ps,c.level,c.field,c.previous,c.current,c.difference])],"book-baseline-differences.csv");
+});
 function depthProfile(frame) {
   let bid=0,ask=0;
   return Array.from({length:10},(_,level)=>{
@@ -171,7 +188,7 @@ function update() {
   id("seek-status").textContent="";
   const index=Number(id("position").value), frame=data.frames[index];
   const levels=Number(id("levels").value);
-  drawChanges(index);drawSpreads(index);drawWindowStats();drawIndex(index);
+  drawBaseline(frame);drawChanges(index);drawSpreads(index);drawWindowStats();drawIndex(index);
   id("report-context").textContent=`${data.label}. Selected source row ${frame.index}, ${frame.time_ps} picoseconds since midnight (${clockTime(frame.time_ps)}). Displayed depth: ${levels} levels. Quote index condition: ${id("condition").value||"all"}, page ${indexPage+1}. Source window [${data.start}, ${data.stop}) of ${data.total_rows} rows. No state outside this window is assumed.`;
   const view=new URLSearchParams();view.set("row",frame.index);if(levels!==10)view.set("levels",levels);if(id("condition").value)view.set("condition",id("condition").value);
   history.replaceState(null,"",location.pathname+location.search+"#"+view.toString());
