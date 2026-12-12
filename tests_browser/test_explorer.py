@@ -193,3 +193,19 @@ class BrowserExplorerTests(unittest.TestCase):
             self.assertEqual(page.locator("#window-index tr").count(),0)
             self.assertTrue(page.locator("#index-previous").is_disabled())
             browser.close()
+
+    def test_stored_difference_csv_keeps_tied_row_identity(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page(accept_downloads=True)
+            page.goto(Path("results/explorer-demo.html").resolve().as_uri())
+            self.assertTrue(page.locator("#export-changes").is_disabled())
+            page.locator("#source-row").fill("2");page.locator("#jump-row").click()
+            with page.expect_download() as download:page.locator("#export-changes").click()
+            with tempfile.TemporaryDirectory() as folder:
+                path=Path(folder)/"changes.csv";download.value.save_as(path)
+                rows=list(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8-sig"))))
+            self.assertEqual(len(rows),10)
+            self.assertTrue(all(row["Previous source row"]=="1" and row["Current source row"]=="2" for row in rows))
+            self.assertTrue(all(row["Previous time ps"]==row["Current time ps"] for row in rows))
+            self.assertTrue(all(row["Difference"]=="1" for row in rows))
+            browser.close()

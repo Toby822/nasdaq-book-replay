@@ -89,3 +89,5 @@ To redraw the saved figure, install `requirements-plots.txt` and run `python -m 
 
 
 Export matching quote diagnostics CSV to analyse every matching cached snapshot, including rows beyond the displayed index. The export keeps exact picosecond strings, source-row order, raw best-level fields, quote conditions and spreads. Unavailable spreads are blank. Import timestamp columns as text. An empty match produces a header-only CSV.
+
+Export stored-field differences CSV to retain every changed field with both source-row indices and exact timestamps, including tied timestamps. The first cached snapshot has no known predecessor, so export is disabled there. These are raw field differences, not inferred orders or trades.

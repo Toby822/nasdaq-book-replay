@@ -124,3 +124,10 @@ get('export-quotes').click();assert.equal(downloaded.parts.join('').split('\r\n'
 get('condition').value='unavailable';get('condition').handlers.change();assert.equal(get('window-index').children.length,0);assert.equal(get('index-previous').disabled,true);
 vm.runInContext('data.frames=[]',context);vm.runInContext('data',context).frames=savedFrames;get('position').value=0;get('condition').value='';get('condition').handlers.change();
 console.log('Paged quote indices reach matches beyond row 100 while complete exports remain uncapped.');
+
+get('position').value=0;get('position').handlers.input();assert.equal(get('export-changes').disabled,true);
+get('position').value=2;get('position').handlers.input();get('export-changes').click();
+assert.equal(downloaded.parts.join('').split('\r\n').length,12);
+assert(downloaded.parts.join('').includes('"34200000000000001","2","34200000000000001"'));
+assert(downloaded.parts.join('').includes('"Ask size"'));
+console.log('Stored-field difference exports retain both exact timestamps even when they tie.');
