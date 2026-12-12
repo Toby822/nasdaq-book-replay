@@ -209,3 +209,18 @@ class BrowserExplorerTests(unittest.TestCase):
             self.assertTrue(all(row["Previous time ps"]==row["Current time ps"] for row in rows))
             self.assertTrue(all(row["Difference"]=="1" for row in rows))
             browser.close()
+
+    def test_cumulative_depth_profile_keeps_exported_ten_levels(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page(accept_downloads=True)
+            page.goto(Path("results/explorer-demo.html").resolve().as_uri()+"#row=2&levels=1")
+            self.assertEqual(page.locator("#profile tr").count(),1)
+            with page.expect_download() as download:page.locator("#export-profile").click()
+            with tempfile.TemporaryDirectory() as folder:
+                path=Path(folder)/"profile.csv";download.value.save_as(path)
+                rows=list(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8-sig"))))
+            self.assertEqual(len(rows),10)
+            self.assertEqual(rows[-1]["Cumulative bid size"],"165")
+            self.assertEqual(rows[-1]["Cumulative ask size"],"165")
+            self.assertEqual(rows[-1]["Size imbalance"],"0")
+            browser.close()

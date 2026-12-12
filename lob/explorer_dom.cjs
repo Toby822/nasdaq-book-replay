@@ -131,3 +131,10 @@ assert.equal(downloaded.parts.join('').split('\r\n').length,12);
 assert(downloaded.parts.join('').includes('"34200000000000001","2","34200000000000001"'));
 assert(downloaded.parts.join('').includes('"Ask size"'));
 console.log('Stored-field difference exports retain both exact timestamps even when they tie.');
+
+const emptyProfile=vm.runInContext('depthProfile({depth:Array(40).fill(0)})',context);
+assert.equal(emptyProfile[9].imbalance,null);
+get('levels').value='1';get('levels').handlers.change();assert.equal(get('profile').children.length,1);
+get('export-profile').click();assert.equal(downloaded.parts.join('').split('\r\n').length,12);
+const profile=vm.runInContext('depthProfile(data.frames[2])',context);assert.equal(profile[9].bid,165);assert.equal(profile[9].ask,165);assert.equal(profile[9].imbalance,0);
+console.log('Cumulative depth profiles conserve all ten stored levels and leave empty imbalance undefined.');
