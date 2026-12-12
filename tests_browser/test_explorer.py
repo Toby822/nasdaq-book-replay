@@ -1,5 +1,6 @@
 """Check exact timestamp seeks, JSON downloads and playback in an actual browser."""
 import csv
+import io
 import json
 from pathlib import Path
 import tempfile
@@ -153,4 +154,21 @@ class BrowserExplorerTests(unittest.TestCase):
             page.reload()
             self.assertEqual(page.locator("#condition").input_value(),"unavailable")
             self.assertIn("Source row 4",page.locator("#time").inner_text())
+            browser.close()
+
+
+    def test_quote_diagnostics_csv_preserves_ties_and_filter(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page(accept_downloads=True)
+            page.goto(Path("results/explorer-demo.html").resolve().as_uri())
+            page.locator("#condition").select_option("normal")
+            with page.expect_download() as download:page.locator("#export-quotes").click()
+            with tempfile.TemporaryDirectory() as folder:
+                path=Path(folder)/"quotes.csv";download.value.save_as(path)
+                rows=list(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8-sig"))))
+            self.assertEqual(len(rows),5)
+            self.assertEqual(rows[1]["Time ps"],rows[2]["Time ps"])
+            self.assertEqual(rows[1]["Clock time"],"09:30:00.000000000001")
+            self.assertTrue(all(row["Quote condition"]=="normal" for row in rows))
             browser.close()

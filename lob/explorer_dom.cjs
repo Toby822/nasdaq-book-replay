@@ -105,3 +105,11 @@ get('window-index').children[0].children[0].children[0].click();assert.equal(Num
 get('condition').value='locked';get('condition').handlers.change();assert.equal(get('window-index').children.length,0);assert.equal(Number(get('position').value),0);
 location.hash='#row=2&condition=normal&levels=5';events.hashchange();assert.equal(get('window-index').children.length,4);assert.equal(get('depth').children.length,5);
 console.log('Quote-condition indices find anomalies, preserve the current selection and restore bookmarks.');
+
+
+get('condition').value='normal';get('condition').handlers.change();get('export-quotes').click();
+assert.equal(downloaded.parts.join('').split('\r\n').length,6);
+assert(downloaded.parts.join('').includes('34200000000000001'));
+assert(!downloaded.parts.join('').includes('unavailable'));
+get('condition').value='locked';get('export-quotes').click();assert.equal(downloaded.parts.join('').split('\r\n').length,2);
+console.log('Filtered quote CSV preserves exact timestamps and excludes non-matching conditions.');
