@@ -1,5 +1,6 @@
 """Check exact timestamp seeks, JSON downloads and playback in an actual browser."""
 import csv
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -263,4 +264,16 @@ class BrowserExplorerTests(unittest.TestCase):
             self.assertEqual(page.locator("#transitions tr").count(),16)
             page.locator("#condition").select_option("unavailable")
             self.assertEqual(sum(int(x) for x in page.locator("#transitions td:nth-child(3)").all_text_contents()),4)
+            browser.close()
+
+    def test_content_fingerprint_is_visible_and_exported(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page(accept_downloads=True)
+            page.goto(Path("results/explorer-demo.html").resolve().as_uri())
+            with page.expect_download() as download:page.locator("#export-window").click()
+            with tempfile.TemporaryDirectory() as folder:
+                path=Path(folder)/"window.json";download.value.save_as(path);payload=json.loads(path.read_text())
+            canonical=json.dumps(payload["frames"],separators=(",", ":"),ensure_ascii=True).encode("utf-8")
+            self.assertEqual(payload["window_sha256"],hashlib.sha256(canonical).hexdigest())
+            self.assertIn(payload["window_sha256"],page.locator("#fingerprint").inner_text())
             browser.close()

@@ -1,5 +1,6 @@
 """Check bounded exports and exact integer timestamps using synthetic books."""
 import json
+import hashlib
 from pathlib import Path
 import tempfile
 import unittest
@@ -33,3 +34,13 @@ class DashboardTests(unittest.TestCase):
             raw=html.split("const data = ",1)[1].split(";\nconst id",1)[0]
             self.assertNotIn("</script>",raw)
             self.assertEqual(json.loads(raw)["label"],"</script><script>bad()</script>")
+
+
+    def test_decoded_window_fingerprint_covers_exact_frames(self):
+        book=demo_book();payload=window_payload(book,0,5)
+        canonical=json.dumps(payload["frames"],separators=(",", ":"),ensure_ascii=True).encode("utf-8")
+        self.assertEqual(payload["window_sha256"],hashlib.sha256(canonical).hexdigest())
+        self.assertEqual(payload["window_sha256"],window_payload(book,0,5,label="Different label")["window_sha256"])
+        self.assertNotEqual(payload["window_sha256"],window_payload(book,1,5)["window_sha256"])
+        book.times=book.times.copy();book.times[-1]+=1
+        self.assertNotEqual(payload["window_sha256"],window_payload(book,0,5)["window_sha256"])

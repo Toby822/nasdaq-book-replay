@@ -1,5 +1,6 @@
 """Export a bounded replay window to an offline order-book explorer."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -19,7 +20,10 @@ def window_payload(book, start, stop, label="Local archive window"):
         raise ValueError(f"Export at most {MAX_ROWS} rows at a time")
     frames = [dict(index=index, time_ps=str(int(book.times[index])), depth=row.tolist())
               for index, row in enumerate(book.iter_rows(start, stop), start)]
+    canonical = json.dumps(frames, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+    fingerprint = hashlib.sha256(canonical).hexdigest()
     return dict(label=label, total_rows=len(book.times), start=start, stop=stop,
+                window_sha256=fingerprint, fingerprint_scope="SHA-256 of compact ASCII JSON frames, not archive bytes",
                 timestamp_unit="picoseconds since midnight", frames=frames)
 
 
@@ -63,3 +67,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

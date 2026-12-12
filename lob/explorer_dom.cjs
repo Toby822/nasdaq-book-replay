@@ -162,3 +162,9 @@ assert.equal(mixed.find(r=>r.from==='normal'&&r.to==='locked').tied,1);
 assert.equal(mixed.find(r=>r.from==='crossed'&&r.to==='unavailable').count,1);
 get('export-transitions').click();assert.equal(downloaded.parts.join('').split('\r\n').length,18);
 console.log('Adjacent quote transitions conserve N-1 pairs and retain tied timestamps without inventing durations.');
+
+get('export-snapshot').click();const fingerprintExport=JSON.parse(downloaded.parts.join(''));
+assert.match(fingerprintExport.window_sha256,/^[0-9a-f]{64}$/);
+assert(get('fingerprint').textContent.includes(fingerprintExport.window_sha256));
+assert(fingerprintExport.fingerprint_scope.includes('not archive bytes'));
+console.log('Snapshot exports and report identity retain the decoded-window content fingerprint.');
