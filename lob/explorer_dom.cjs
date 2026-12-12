@@ -113,3 +113,14 @@ assert(downloaded.parts.join('').includes('34200000000000001'));
 assert(!downloaded.parts.join('').includes('unavailable'));
 get('condition').value='locked';get('export-quotes').click();assert.equal(downloaded.parts.join('').split('\r\n').length,2);
 console.log('Filtered quote CSV preserves exact timestamps and excludes non-matching conditions.');
+
+const savedFrames=vm.runInContext('data.frames',context);
+vm.runInContext('data.frames=Array.from({length:205},(_,index)=>({...data.frames[1],index}));id("condition").value="";id("position").value=0;indexPage=0;update();',context);
+assert.equal(get('window-index').children.length,100);get('index-next').click();
+assert.equal(get('window-index').children[0].children[0].children[0].textContent,100);
+get('index-next').click();assert.equal(get('window-index').children.length,5);assert.equal(get('index-next').disabled,true);
+get('window-index').children[4].children[0].children[0].click();assert.equal(Number(get('position').value),204);
+get('export-quotes').click();assert.equal(downloaded.parts.join('').split('\r\n').length,207);
+get('condition').value='unavailable';get('condition').handlers.change();assert.equal(get('window-index').children.length,0);assert.equal(get('index-previous').disabled,true);
+vm.runInContext('data.frames=[]',context);vm.runInContext('data',context).frames=savedFrames;get('position').value=0;get('condition').value='';get('condition').handlers.change();
+console.log('Paged quote indices reach matches beyond row 100 while complete exports remain uncapped.');

@@ -172,3 +172,24 @@ class BrowserExplorerTests(unittest.TestCase):
             self.assertEqual(rows[1]["Clock time"],"09:30:00.000000000001")
             self.assertTrue(all(row["Quote condition"]=="normal" for row in rows))
             browser.close()
+
+    def test_paged_index_reaches_last_cached_row(self):
+        html=Path("results/explorer-demo.html").read_text()
+        start=html.index("const data = ")+len("const data = ");stop=html.index(";\nconst id",start)
+        payload=json.loads(html[start:stop]);frame=payload["frames"][1]
+        payload["frames"]=[dict(frame,index=i) for i in range(205)]
+        payload.update(start=0,stop=205,total_rows=205)
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
+            path=Path(folder)/"large.html";path.write_text(html[:start]+json.dumps(payload)+html[stop:])
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page()
+            page.goto(path.as_uri())
+            self.assertEqual(page.locator("#window-index tr").count(),100)
+            page.locator("#index-next").click();page.locator("#index-next").click()
+            self.assertEqual(page.locator("#window-index tr").count(),5)
+            page.locator("#window-index button").last.click()
+            self.assertIn("Source row 204",page.locator("#time").inner_text())
+            self.assertTrue(page.locator("#index-next").is_disabled())
+            page.locator("#condition").select_option("unavailable")
+            self.assertEqual(page.locator("#window-index tr").count(),0)
+            self.assertTrue(page.locator("#index-previous").is_disabled())
+            browser.close()
