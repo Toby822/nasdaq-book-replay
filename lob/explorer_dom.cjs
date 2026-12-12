@@ -152,3 +152,13 @@ assert(downloaded.parts.join('').includes('"Ask size","11","14","3"'));
 get('position').value=1;get('position').handlers.input();assert.equal(get('baseline-changes').children.length,0);
 get('clear-baseline').click();assert.equal(get('export-baseline').disabled,true);
 console.log('Pinned baselines compare non-adjacent snapshots without changing archive data.');
+
+const transitionRows=vm.runInContext('quoteTransitions(data.frames)',context);
+assert.equal(transitionRows.reduce((n,r)=>n+r.count,0),4);assert.equal(transitionRows.reduce((n,r)=>n+r.tied,0),1);
+assert.equal(vm.runInContext('quoteTransitions(data.frames.slice(0,1)).reduce((n,r)=>n+r.count,0)',context),0);
+const syntheticStates=[{depth:[101,1,100,1],time_ps:'1'},{depth:[100,1,100,1],time_ps:'1'},{depth:[99,1,100,1],time_ps:'2'},{depth:[101,0,100,1],time_ps:'3'}];
+const transitionFn=vm.runInContext('quoteTransitions',context),mixed=transitionFn(syntheticStates);
+assert.equal(mixed.find(r=>r.from==='normal'&&r.to==='locked').tied,1);
+assert.equal(mixed.find(r=>r.from==='crossed'&&r.to==='unavailable').count,1);
+get('export-transitions').click();assert.equal(downloaded.parts.join('').split('\r\n').length,18);
+console.log('Adjacent quote transitions conserve N-1 pairs and retain tied timestamps without inventing durations.');

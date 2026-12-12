@@ -7,6 +7,7 @@
 <section class="panel"><h2>Find snapshots by quote condition</h2><button id="export-quotes" type="button">Export matching quote diagnostics CSV</button><label>Quote condition<select id="condition"><option value="">All cached snapshots</option><option value="normal">Normal quotes</option><option value="locked">Locked quotes</option><option value="crossed">Crossed quotes</option><option value="unavailable">Unavailable best quote</option></select></label><div class="controls"><button id="index-previous" type="button">Previous index page</button><button id="index-next" type="button">Next index page</button></div><p id="index-status" class="small" role="status"></p><p class="small">This filter changes only the index below. It does not alter the selected snapshot, quote statistics or whole-window exports. Select a row to inspect it.</p><div class="scroll"><table><thead><tr><th>Source row</th><th>Clock time</th><th>Quote condition</th><th>Raw spread</th></tr></thead><tbody id="window-index"></tbody></table></div></section>
 <section class="panel"><h2>Best-quote summary</h2><p id="quotes" role="status"></p><p class="small">Spread and midpoint use raw integer price units. Quantities refer only to the first displayed level. Locked and crossed quotes are flagged, not repaired.</p></section>
 <section class="panel"><h2>Exported-window quote diagnostics</h2><p id="window-stats" role="status"></p><p class="small">Spread statistics give each normal or locked cached snapshot equal weight. Crossed and unavailable quotes are counted separately and excluded from these statistics. No duration weighting or whole-session coverage is implied.</p></section>
+<section class="panel"><h2>Adjacent quote-condition transitions</h2><button id="export-transitions" type="button">Export transition counts CSV</button><p id="transition-summary"></p><p class="small">Counts compare consecutive cached snapshots in source-row order, including tied timestamps and unchanged conditions. They use the whole exported window, independently of the index filter. They are not durations, order-event counts or estimated transition probabilities.</p><div class="scroll"><table><thead><tr><th>Previous condition</th><th>Current condition</th><th>Adjacent pairs</th><th>Pairs at identical timestamps</th></tr></thead><tbody id="transitions"></tbody></table></div></section>
 <section class="panel"><h2>Spread across the exported window</h2><svg id="spread-chart" viewBox="0 0 1000 300" role="img" aria-label="Raw best-quote spreads in source-row order" style="width:100%;height:auto"></svg><p class="small">Rows are evenly spaced by archive order, not elapsed market time. Select a point to inspect that snapshot. Missing or empty best quotes are omitted, crossed spreads remain negative.</p></section>
 <section class="panel"><h2>Stored depth levels</h2><label>Displayed levels<select id="levels"><option value="1">Best level only</option><option value="5">First five levels</option><option value="10" selected>All ten levels</option></select></label><p class="small">Prices are original integer source units; sizes are the stored quantities. CSV always exports all ten stored levels. Import Time ps as text in spreadsheets to avoid their integer-precision limits. Missing-level sentinels are shown as stored, without inventing quotes.</p><div class="scroll"><table><thead><tr><th scope="col">Level</th><th scope="col">Bid size</th><th scope="col">Bid price</th><th scope="col">Ask price</th><th scope="col">Ask size</th></tr></thead><tbody id="depth"></tbody></table></div></section>
 <section class="panel"><h2>Changes from preceding cached snapshot</h2><button id="export-changes" type="button">Export stored-field differences CSV</button><p id="changes-status" class="small" role="status"></p><p class="small">Raw stored-field differences at each level, not inferred order events. Price levels can move between rows. No state before this exported window is assumed.</p><div class="scroll"><table><thead><tr><th>Level</th><th>Field</th><th>Previous</th><th>Current</th><th>Difference</th></tr></thead><tbody id="changes"></tbody></table></div></section>
@@ -117,6 +118,25 @@ function windowQuoteStats(frames) {
   const spreads=quotes.filter(q=>q.status==="normal"||q.status==="locked").map(q=>q.spread);
   return {counts,eligible:spreads.length,minimum:spreads.length?Math.min(...spreads):null,maximum:spreads.length?Math.max(...spreads):null,mean:spreads.length?spreads.reduce((n,x)=>n+x,0)/spreads.length:null};
 }
+function quoteTransitions(frames) {
+  const states=["normal","locked","crossed","unavailable"],groups=states.flatMap(from=>states.map(to=>({from,to,count:0,tied:0})));
+  for(let i=1;i<frames.length;i++){
+    const from=quoteState(frames[i-1]).status,to=quoteState(frames[i]).status;
+    const row=groups.find(row=>row.from===from&&row.to===to);row.count++;
+    if(frames[i-1].time_ps===frames[i].time_ps)row.tied++;
+  }
+  return groups;
+}
+function drawTransitions() {
+  const rows=quoteTransitions(data.frames),pairs=rows.reduce((n,row)=>n+row.count,0),tied=rows.reduce((n,row)=>n+row.tied,0);
+  id("transition-summary").textContent=`${pairs} adjacent cached pairs, including ${tied} at identical timestamps. No predecessor outside this window is assumed.`;
+  id("transitions").replaceChildren(...rows.map(row=>{
+    const tr=document.createElement("tr");for(const value of [row.from,row.to,row.count,row.tied]){const td=document.createElement("td");td.textContent=value;tr.append(td);}return tr;
+  }));
+}
+id("export-transitions").addEventListener("click",()=>{
+  downloadCsv([["Previous condition","Current condition","Adjacent pairs","Identical timestamp pairs","Window start inclusive","Window stop exclusive"],...quoteTransitions(data.frames).map(row=>[row.from,row.to,row.count,row.tied,data.start,data.stop])],"book-quote-transitions.csv");
+});
 function drawWindowStats() {
   const stats=windowQuoteStats(data.frames),c=stats.counts;
   const span=BigInt(data.frames[data.frames.length-1].time_ps)-BigInt(data.frames[0].time_ps);
@@ -188,7 +208,7 @@ function update() {
   id("seek-status").textContent="";
   const index=Number(id("position").value), frame=data.frames[index];
   const levels=Number(id("levels").value);
-  drawBaseline(frame);drawChanges(index);drawSpreads(index);drawWindowStats();drawIndex(index);
+  drawBaseline(frame);drawChanges(index);drawSpreads(index);drawWindowStats();drawTransitions();drawIndex(index);
   id("report-context").textContent=`${data.label}. Selected source row ${frame.index}, ${frame.time_ps} picoseconds since midnight (${clockTime(frame.time_ps)}). Displayed depth: ${levels} levels. Quote index condition: ${id("condition").value||"all"}, page ${indexPage+1}. Source window [${data.start}, ${data.stop}) of ${data.total_rows} rows. No state outside this window is assumed.`;
   const view=new URLSearchParams();view.set("row",frame.index);if(levels!==10)view.set("levels",levels);if(id("condition").value)view.set("condition",id("condition").value);
   history.replaceState(null,"",location.pathname+location.search+"#"+view.toString());

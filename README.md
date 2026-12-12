@@ -97,3 +97,5 @@ The cumulative-depth table shows positive stored-size totals and their bid/ask i
 Print / save report as PDF pauses playback and retains the selected source row, exact timestamp, level count, quote filter, current index page and exported-window bounds. Print tables preserve data-bearing row buttons. The report distinguishes snapshot diagnostics from window statistics and explicitly limits the printed index to its current page. It does not print every cached snapshot.
 
 Pin current snapshot to compare any later or earlier cached row against a fixed baseline. The comparison and CSV keep both exact source identities and report current-minus-baseline stored-field differences. Level positions may represent different prices, so this is not an attribution of orders or trades. Baselines are page-local and reset on reload.
+
+Adjacent quote-condition diagnostics count all N−1 consecutive cached pairs, including unchanged states and tied timestamps. The 4×4 table and CSV use the full window regardless of the index filter. No transition before the window, elapsed-duration weighting, order-flow attribution or probability estimate is implied.

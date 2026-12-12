@@ -253,3 +253,14 @@ class BrowserExplorerTests(unittest.TestCase):
             self.assertEqual(page.locator("#baseline-changes tr").count(),0)
             self.assertTrue(page.locator("#export-baseline").is_disabled())
             browser.close()
+
+    def test_transition_counts_are_window_wide(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page()
+            page.goto(Path("results/explorer-demo.html").resolve().as_uri())
+            self.assertIn("4 adjacent cached pairs",page.locator("#transition-summary").inner_text())
+            self.assertIn("1 at identical timestamps",page.locator("#transition-summary").inner_text())
+            self.assertEqual(page.locator("#transitions tr").count(),16)
+            page.locator("#condition").select_option("unavailable")
+            self.assertEqual(sum(int(x) for x in page.locator("#transitions td:nth-child(3)").all_text_contents()),4)
+            browser.close()
