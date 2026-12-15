@@ -174,3 +174,7 @@ get('position').value=2;get('position').handlers.input();assert(get('tie-status'
 get('export-ties').click();const groupExport=JSON.parse(downloaded.parts.join(''));assert.equal(groupExport.frames.length,2);assert.equal(groupExport.frames[0].index,1);assert.equal(groupExport.frames[1].time_ps,'34200000000000001');
 get('position').value=4;get('position').handlers.input();assert.equal(get('tie-first').disabled,true);assert.equal(get('tie-last').disabled,true);
 console.log('Timestamp-group navigation preserves tied source rows and stays inside exported boundaries.');
+
+const gapFn=vm.runInContext('timestampGaps',context),exactGaps=gapFn([{index:0,time_ps:'1'},{index:1,time_ps:'1'},{index:2,time_ps:'9007199254740994'}]);assert.equal(exactGaps.pairs[0].gap,0n);assert.equal(exactGaps.pairs[1].gap,9007199254740993n);assert.equal(exactGaps.p90,9007199254740993n);assert.equal(exactGaps.bands.reduce((n,row)=>n+row.count,0),2);assert.equal(gapFn([{time_ps:'1'}]).p50,null);
+get('export-gaps').click();assert.equal(downloaded.parts.join('').split('\r\n').length,6);
+console.log('Timestamp gap diagnostics retain integers beyond Number precision and partition every cached adjacent pair.');

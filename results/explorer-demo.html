@@ -9,6 +9,7 @@
 <section class="panel"><h2>Best-quote summary</h2><p id="quotes" role="status"></p><p class="small">Spread and midpoint use raw integer price units. Quantities refer only to the first displayed level. Locked and crossed quotes are flagged, not repaired.</p></section>
 <section class="panel"><h2>Exported-window quote diagnostics</h2><p id="window-stats" role="status"></p><p class="small">Spread statistics give each normal or locked cached snapshot equal weight. Crossed and unavailable quotes are counted separately and excluded from these statistics. No duration weighting or whole-session coverage is implied.</p></section>
 <section class="panel"><h2>Adjacent quote-condition transitions</h2><button id="export-transitions" type="button">Export transition counts CSV</button><p id="transition-summary"></p><p class="small">Counts compare consecutive cached snapshots in source-row order, including tied timestamps and unchanged conditions. They use the whole exported window, independently of the index filter. They are not durations, order-event counts or estimated transition probabilities.</p><div class="scroll"><table><thead><tr><th>Previous condition</th><th>Current condition</th><th>Adjacent pairs</th><th>Pairs at identical timestamps</th></tr></thead><tbody id="transitions"></tbody></table></div></section>
+<section class="panel"><h2>Cached timestamp gaps</h2><button id="export-gaps" type="button">Export exact timestamp gaps CSV</button><p id="gap-status"></p><p class="small">Differences between consecutive cached timestamps, in exact integer picoseconds. P50/P90 use nearest rank. The first cached row has no predecessor here. These are source timestamp gaps, not measured replay latency, order-event timing or evidence of continuous session coverage.</p><div class="scroll"><table><thead><tr><th>Gap in picoseconds</th><th>Adjacent pairs</th></tr></thead><tbody id="gap-bands"></tbody></table></div></section>
 <section class="panel"><h2>Spread across the exported window</h2><svg id="spread-chart" viewBox="0 0 1000 300" role="img" aria-label="Raw best-quote spreads in source-row order" style="width:100%;height:auto"></svg><p class="small">Rows are evenly spaced by archive order, not elapsed market time. Select a point to inspect that snapshot. Missing or empty best quotes are omitted, crossed spreads remain negative.</p></section>
 <section class="panel"><h2>Stored depth levels</h2><label>Displayed levels<select id="levels"><option value="1">Best level only</option><option value="5">First five levels</option><option value="10" selected>All ten levels</option></select></label><p class="small">Prices are original integer source units; sizes are the stored quantities. CSV always exports all ten stored levels. Import Time ps as text in spreadsheets to avoid their integer-precision limits. Missing-level sentinels are shown as stored, without inventing quotes.</p><div class="scroll"><table><thead><tr><th scope="col">Level</th><th scope="col">Bid size</th><th scope="col">Bid price</th><th scope="col">Ask price</th><th scope="col">Ask size</th></tr></thead><tbody id="depth"></tbody></table></div></section>
 <section class="panel"><h2>Changes from preceding cached snapshot</h2><button id="export-changes" type="button">Export stored-field differences CSV</button><p id="changes-status" class="small" role="status"></p><p class="small">Raw stored-field differences at each level, not inferred order events. Price levels can move between rows. No state before this exported window is assumed.</p><div class="scroll"><table><thead><tr><th>Level</th><th>Field</th><th>Previous</th><th>Current</th><th>Difference</th></tr></thead><tbody id="changes"></tbody></table></div></section>
@@ -206,6 +207,19 @@ id("export-profile").addEventListener("click",()=>{
   const frame=data.frames[Number(id("position").value)];
   downloadCsv([["Source row","Time ps","Through level","Cumulative bid size","Cumulative ask size","Size imbalance"],...depthProfile(frame).map((row,index)=>[frame.index,frame.time_ps,index+1,row.bid,row.ask,row.imbalance??""])],"book-cumulative-depth.csv");
 });
+function timestampGaps(frames) {
+  const pairs=frames.slice(1).map((current,index)=>({previous:frames[index],current,gap:BigInt(current.time_ps)-BigInt(frames[index].time_ps)}));
+  const sorted=pairs.map(row=>row.gap).sort((a,b)=>a<b?-1:a>b?1:0),bounds=[0n,1n,1000n,1000000n,1000000000n,1000000000000n];
+  const bands=bounds.map((lower,index)=>({label:index===bounds.length-1?`${lower} and above`:`${lower} to below ${bounds[index+1]}`,count:pairs.filter(row=>row.gap>=lower&&(index===bounds.length-1||row.gap<bounds[index+1])).length}));
+  const percentile=p=>sorted.length?sorted[Math.ceil(p*sorted.length)-1]:null;
+  return {pairs,bands,p50:percentile(.5),p90:percentile(.9),maximum:sorted.length?sorted.at(-1):null};
+}
+function drawTimestampGaps() {
+  const gaps=timestampGaps(data.frames);id("export-gaps").disabled=!gaps.pairs.length;
+  id("gap-status").textContent=gaps.pairs.length?`${gaps.pairs.length} adjacent pairs. P50 ${gaps.p50}, P90 ${gaps.p90}, maximum ${gaps.maximum} picoseconds.`:"No adjacent pair inside this one-snapshot window.";
+  id("gap-bands").replaceChildren(...gaps.bands.map(row=>{const tr=document.createElement("tr");for(const value of [row.label,row.count]){const td=document.createElement("td");td.textContent=value;tr.append(td);}return tr;}));
+}
+id("export-gaps").addEventListener("click",()=>downloadCsv([["Previous source row","Previous time ps","Current source row","Current time ps","Gap ps","Window SHA-256"],...timestampGaps(data.frames).pairs.map(row=>[row.previous.index,row.previous.time_ps,row.current.index,row.current.time_ps,row.gap,data.window_sha256])],"book-timestamp-gaps.csv"));
 function timestampGroup(frames,index) {
   let first=index,last=index;const time=frames[index].time_ps;
   while(first>0&&frames[first-1].time_ps===time)first--;
@@ -226,7 +240,7 @@ function update() {
   id("seek-status").textContent="";
   const index=Number(id("position").value), frame=data.frames[index];
   const levels=Number(id("levels").value);
-  drawTimestampGroup(index);drawBaseline(frame);drawChanges(index);drawSpreads(index);drawWindowStats();drawTransitions();drawIndex(index);
+  drawTimestampGaps();drawTimestampGroup(index);drawBaseline(frame);drawChanges(index);drawSpreads(index);drawWindowStats();drawTransitions();drawIndex(index);
   id("report-context").textContent=`${data.label}. Selected source row ${frame.index}, ${frame.time_ps} picoseconds since midnight (${clockTime(frame.time_ps)}). Displayed depth: ${levels} levels. Quote index condition: ${id("condition").value||"all"}, page ${indexPage+1}. Source window [${data.start}, ${data.stop}) of ${data.total_rows} rows. No state outside this window is assumed.`;
   const view=new URLSearchParams();view.set("row",frame.index);if(levels!==10)view.set("levels",levels);if(id("condition").value)view.set("condition",id("condition").value);
   history.replaceState(null,"",location.pathname+location.search+"#"+view.toString());

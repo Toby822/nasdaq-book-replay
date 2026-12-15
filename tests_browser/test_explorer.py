@@ -292,3 +292,17 @@ class BrowserExplorerTests(unittest.TestCase):
             self.assertEqual([row["index"] for row in payload["frames"]],[1,2])
             self.assertEqual(payload["frames"][0]["time_ps"],payload["frames"][1]["time_ps"])
             browser.close()
+
+    def test_exact_gap_export_retains_tied_timestamps(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page(accept_downloads=True)
+            page.goto(Path("results/explorer-demo.html").resolve().as_uri())
+            self.assertEqual(sum(int(x) for x in page.locator("#gap-bands td:nth-child(2)").all_text_contents()),4)
+            with page.expect_download() as download:page.locator("#export-gaps").click()
+            with tempfile.TemporaryDirectory() as folder:
+                path=Path(folder)/"gaps.csv";download.value.save_as(path)
+                rows=list(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8-sig"))))
+            self.assertEqual([row["Gap ps"] for row in rows],["1","0","1","1"])
+            self.assertEqual(rows[1]["Previous time ps"],"34200000000000001")
+            self.assertTrue(all(len(row["Window SHA-256"])==64 for row in rows))
+            browser.close()
