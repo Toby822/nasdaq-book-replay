@@ -277,3 +277,18 @@ class BrowserExplorerTests(unittest.TestCase):
             self.assertEqual(payload["window_sha256"],hashlib.sha256(canonical).hexdigest())
             self.assertIn(payload["window_sha256"],page.locator("#fingerprint").inner_text())
             browser.close()
+
+
+    def test_timestamp_group_keeps_source_order(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page(accept_downloads=True)
+            page.goto(Path("results/explorer-demo.html").resolve().as_uri()+"#row=2")
+            self.assertIn("position 2 of 2",page.locator("#tie-status").inner_text())
+            page.locator("#tie-first").click();self.assertIn("Source row 1",page.locator("#time").inner_text())
+            page.locator("#tie-last").click();self.assertIn("Source row 2",page.locator("#time").inner_text())
+            with page.expect_download() as download:page.locator("#export-ties").click()
+            with tempfile.TemporaryDirectory() as folder:
+                path=Path(folder)/"ties.json";download.value.save_as(path);payload=json.loads(path.read_text())
+            self.assertEqual([row["index"] for row in payload["frames"]],[1,2])
+            self.assertEqual(payload["frames"][0]["time_ps"],payload["frames"][1]["time_ps"])
+            browser.close()

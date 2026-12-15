@@ -101,3 +101,6 @@ Pin current snapshot to compare any later or earlier cached row against a fixed 
 Adjacent quote-condition diagnostics count all N−1 consecutive cached pairs, including unchanged states and tied timestamps. The 4×4 table and CSV use the full window regardless of the index filter. No transition before the window, elapsed-duration weighting, order-flow attribution or probability estimate is implied.
 
 Each export records a decoded-window SHA-256 in the report and snapshot/window JSON. Reproduce it by hashing UTF-8 bytes of `json.dumps(payload["frames"], separators=(",", ":"), ensure_ascii=True)`. This identifies the exact decoded indices, timestamps and all ten depth levels. It excludes the display label, is not an archive-file hash and does not authenticate a market-data source.
+
+
+Timestamp-group controls expose the current snapshot’s position among equal-timestamp cached rows, jump to the first/last such row, and export the group as exact JSON. Groups are bounded by the exported window and may be clipped; they retain archive order and do not identify simultaneous order events.

@@ -168,3 +168,9 @@ assert.match(fingerprintExport.window_sha256,/^[0-9a-f]{64}$/);
 assert(get('fingerprint').textContent.includes(fingerprintExport.window_sha256));
 assert(fingerprintExport.fingerprint_scope.includes('not archive bytes'));
 console.log('Snapshot exports and report identity retain the decoded-window content fingerprint.');
+
+
+get('position').value=2;get('position').handlers.input();assert(get('tie-status').textContent.includes('position 2 of 2'));get('tie-first').click();assert.equal(Number(get('position').value),1);get('tie-last').click();assert.equal(Number(get('position').value),2);
+get('export-ties').click();const groupExport=JSON.parse(downloaded.parts.join(''));assert.equal(groupExport.frames.length,2);assert.equal(groupExport.frames[0].index,1);assert.equal(groupExport.frames[1].time_ps,'34200000000000001');
+get('position').value=4;get('position').handlers.input();assert.equal(get('tie-first').disabled,true);assert.equal(get('tie-last').disabled,true);
+console.log('Timestamp-group navigation preserves tied source rows and stays inside exported boundaries.');
