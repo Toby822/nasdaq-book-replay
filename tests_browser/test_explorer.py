@@ -381,3 +381,16 @@ class BrowserExplorerTests(unittest.TestCase):
             self.assertEqual(page.locator("#play").inner_text(),"Play")
             self.assertTrue(page.locator("#undo-inspection").is_disabled())
             browser.close()
+
+    def test_inspection_focus_preserves_selection_and_prints_all_sections(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page(viewport={"width":390,"height":844})
+            page.goto(Path("results/explorer-demo.html").resolve().as_uri()+"#row=2")
+            before=page.locator("#time").inner_text();page.locator("#inspection-focus").select_option("timing")
+            self.assertTrue(page.locator("#tie-status").is_visible());self.assertFalse(page.locator("#depth").is_visible())
+            self.assertEqual(page.locator("#time").inner_text(),before)
+            self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),390)
+            page.emulate_media(media="print")
+            self.assertTrue(page.locator("#depth").is_visible());self.assertTrue(page.locator("#spread-chart").is_visible())
+            self.assertFalse(page.locator("#inspection-focus").is_visible())
+            browser.close()

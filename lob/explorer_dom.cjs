@@ -200,3 +200,7 @@ console.log('Workspace round trips restore validated view settings only on the e
 get('position').value=1;get('position').handlers.input();get('position').value=4;get('position').handlers.input();get('undo-inspection').click();assert.equal(Number(get('position').value),1);assert.equal(get('levels').value,'5');assert(get('baseline-status').textContent.includes('Baseline row 1'));assert.equal(get('undo-inspection').disabled,true);
 get('position').value=2;get('position').handlers.input();get('play').click();assert.notEqual(tick,null);get('undo-inspection').click();assert.equal(tick,null);assert.equal(Number(get('position').value),1);
 console.log('Inspection undo restores source selection and baseline while pausing playback without tick history churn.');
+
+const beforeFocus=get('position').value;get('inspection-focus').value='timing';get('inspection-focus').handlers.change();assert.equal(get('panel-timing-0').hidden,false);assert.equal(get('panel-quotes-0').hidden,true);assert.equal(get('position').value,beforeFocus);
+get('inspection-focus').value='depth';get('inspection-focus').handlers.change();assert.equal(get('panel-depth-0').hidden,false);assert.equal(get('panel-timing-0').hidden,true);get('inspection-focus').value='all';get('inspection-focus').handlers.change();assert.equal(get('panel-quotes-0').hidden,false);
+console.log('Inspection focus changes only section visibility while retaining source selection and full print reports.');
