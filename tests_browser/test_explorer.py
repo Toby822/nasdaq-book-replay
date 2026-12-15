@@ -323,3 +323,16 @@ class BrowserExplorerTests(unittest.TestCase):
             self.assertIn("outside",page.locator("#range-status").inner_text())
             self.assertIn("Source row 0",page.locator("#time").inner_text())
             browser.close()
+
+    def test_field_change_frequency_conserves_pair_counts(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page()
+            page.goto(Path("results/explorer-demo.html").resolve().as_uri())
+            self.assertEqual(page.locator("#change-frequency tr").count(),10)
+            page.locator("#change-fields").select_option("all")
+            self.assertEqual(page.locator("#change-frequency tr").count(),40)
+            for row in page.locator("#change-frequency tr").all():
+                values=row.locator("td").all_text_contents()
+                self.assertEqual(int(values[2])+int(values[5]),4)
+                self.assertEqual(int(values[3])+int(values[4]),int(values[2]))
+            browser.close()
