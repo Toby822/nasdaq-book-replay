@@ -196,3 +196,7 @@ get('position').value=4;get('position').handlers.input();vm.runInContext('restor
 assert.throws(()=>vm.runInContext('restoreWorkspace',context)({...savedWorkspace,window_sha256:'wrong'}));assert.equal(Number(get('position').value),2);
 assert.throws(()=>vm.runInContext('restoreWorkspace',context)({...savedWorkspace,view:{...savedWorkspace.view,row:'9007199254740993'}}));
 console.log('Workspace round trips restore validated view settings only on the exact decoded window.');
+
+get('position').value=1;get('position').handlers.input();get('position').value=4;get('position').handlers.input();get('undo-inspection').click();assert.equal(Number(get('position').value),1);assert.equal(get('levels').value,'5');assert(get('baseline-status').textContent.includes('Baseline row 1'));assert.equal(get('undo-inspection').disabled,true);
+get('position').value=2;get('position').handlers.input();get('play').click();assert.notEqual(tick,null);get('undo-inspection').click();assert.equal(tick,null);assert.equal(Number(get('position').value),1);
+console.log('Inspection undo restores source selection and baseline while pausing playback without tick history churn.');

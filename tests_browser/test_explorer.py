@@ -367,3 +367,17 @@ class BrowserExplorerTests(unittest.TestCase):
                 page.wait_for_function("document.getElementById('workspace-status').textContent.includes('Different')")
                 self.assertIn("Source row 2",page.locator("#time").inner_text())
             browser.close()
+
+    def test_inspection_undo_restores_baseline_and_pauses(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page()
+            page.goto(Path("results/explorer-demo.html").resolve().as_uri()+"#row=1&levels=5")
+            page.locator("#pin-baseline").click();page.locator("#next").click()
+            page.locator("#source-row").fill("3");page.locator("#jump-row").click()
+            page.locator("#play").click();page.locator("#undo-inspection").click()
+            self.assertIn("Source row 2",page.locator("#time").inner_text())
+            self.assertIn("Baseline row 1",page.locator("#baseline-status").inner_text())
+            self.assertEqual(page.locator("#levels").input_value(),"5")
+            self.assertEqual(page.locator("#play").inner_text(),"Play")
+            self.assertTrue(page.locator("#undo-inspection").is_disabled())
+            browser.close()
