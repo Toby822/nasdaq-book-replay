@@ -306,3 +306,20 @@ class BrowserExplorerTests(unittest.TestCase):
             self.assertEqual(rows[1]["Previous time ps"],"34200000000000001")
             self.assertTrue(all(len(row["Window SHA-256"])==64 for row in rows))
             browser.close()
+
+    def test_source_subwindow_export_is_bounded_and_lossless(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page(accept_downloads=True)
+            page.goto(Path("results/explorer-demo.html").resolve().as_uri())
+            page.locator("#levels").select_option("1");page.locator("#condition").select_option("unavailable")
+            page.locator("#range-start").fill("1");page.locator("#range-stop").fill("3")
+            with page.expect_download() as download:page.locator("#export-range").click()
+            with tempfile.TemporaryDirectory() as folder:
+                path=Path(folder)/"range.json";download.value.save_as(path);payload=json.loads(path.read_text())
+            self.assertEqual([row["index"] for row in payload["frames"]],[1,2])
+            self.assertTrue(all(len(row["depth"])==40 for row in payload["frames"]))
+            self.assertNotIn("window_sha256",payload)
+            page.locator("#range-stop").fill("6");page.locator("#export-range").click()
+            self.assertIn("outside",page.locator("#range-status").inner_text())
+            self.assertIn("Source row 0",page.locator("#time").inner_text())
+            browser.close()

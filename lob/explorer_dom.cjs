@@ -178,3 +178,7 @@ console.log('Timestamp-group navigation preserves tied source rows and stays ins
 const gapFn=vm.runInContext('timestampGaps',context),exactGaps=gapFn([{index:0,time_ps:'1'},{index:1,time_ps:'1'},{index:2,time_ps:'9007199254740994'}]);assert.equal(exactGaps.pairs[0].gap,0n);assert.equal(exactGaps.pairs[1].gap,9007199254740993n);assert.equal(exactGaps.p90,9007199254740993n);assert.equal(exactGaps.bands.reduce((n,row)=>n+row.count,0),2);assert.equal(gapFn([{time_ps:'1'}]).p50,null);
 get('export-gaps').click();assert.equal(downloaded.parts.join('').split('\r\n').length,6);
 console.log('Timestamp gap diagnostics retain integers beyond Number precision and partition every cached adjacent pair.');
+
+get('range-start').value='1';get('range-stop').value='3';const beforeRange=get('position').value;get('export-range').click();const subwindow=JSON.parse(downloaded.parts.join(''));assert.equal(subwindow.frames.length,2);assert.equal(subwindow.frames[0].index,1);assert.equal(subwindow.frames[1].depth.length,40);assert.equal(subwindow.parent_window_sha256,vm.runInContext('data.window_sha256',context));assert(!('window_sha256' in subwindow));assert.equal(get('position').value,beforeRange);
+const validRangeDownload=downloaded;get('range-stop').value='9007199254740993';get('export-range').click();assert.equal(downloaded,validRangeDownload);assert(get('range-status').textContent.includes('outside'));
+console.log('Subwindow exports keep exact bounds and source data without mislabelling parent fingerprints.');

@@ -106,3 +106,5 @@ Each export records a decoded-window SHA-256 in the report and snapshot/window J
 Timestamp-group controls expose the current snapshot’s position among equal-timestamp cached rows, jump to the first/last such row, and export the group as exact JSON. Groups are bounded by the exported window and may be clipped; they retain archive order and do not identify simultaneous order events.
 
 Cached timestamp-gap diagnostics use integer arithmetic for all N−1 adjacent pairs, including zero gaps. Fixed picosecond bands partition the pairs and nearest-rank P50/P90 remain exact integers. CSV keeps both source identities and the window fingerprint. These source gaps are not replay latency measurements or complete order-event timing.
+
+Export a source-row subwindow uses exact inclusive-start/exclusive-stop bounds inside the current export. It preserves every stored level and tied timestamp, independently of quote filters and display depth. JSON identifies the parent via `parent_window_sha256`; that fingerprint does not hash the new subset. Source bounds, original total rows and data remain unchanged.
