@@ -13,6 +13,7 @@
 <section class="panel"><h2>Cached timestamp gaps</h2><button id="export-gaps" type="button">Export exact timestamp gaps CSV</button><p id="gap-status"></p><p class="small">Differences between consecutive cached timestamps, in exact integer picoseconds. P50/P90 use nearest rank. The first cached row has no predecessor here. These are source timestamp gaps, not measured replay latency, order-event timing or evidence of continuous session coverage.</p><div class="scroll"><table><thead><tr><th>Gap in picoseconds</th><th>Adjacent pairs</th></tr></thead><tbody id="gap-bands"></tbody></table></div></section>
 <section class="panel"><h2>Spread across the exported window</h2><svg id="spread-chart" viewBox="0 0 1000 300" role="img" aria-label="Raw best-quote spreads in source-row order" style="width:100%;height:auto"></svg><p class="small">Rows are evenly spaced by archive order, not elapsed market time. Select a point to inspect that snapshot. Missing or empty best quotes are omitted, crossed spreads remain negative.</p></section>
 <section class="panel"><h2>Stored depth levels</h2><label>Displayed levels<select id="levels"><option value="1">Best level only</option><option value="5">First five levels</option><option value="10" selected>All ten levels</option></select></label><p class="small">Prices are original integer source units; sizes are the stored quantities. CSV always exports all ten stored levels. Import Time ps as text in spreadsheets to avoid their integer-precision limits. Missing-level sentinels are shown as stored, without inventing quotes.</p><div class="scroll"><table><thead><tr><th scope="col">Level</th><th scope="col">Bid size</th><th scope="col">Bid price</th><th scope="col">Ask price</th><th scope="col">Ask size</th></tr></thead><tbody id="depth"></tbody></table></div></section>
+<section class="panel"><h2>Selected snapshot consistency checks</h2><button id="export-depth-checks" type="button">Export depth findings CSV</button><p id="depth-check-status" role="status"></p><p class="small">Checks all ten stored levels for negative sizes, positive sizes at non-positive prices, and non-increasing ask/non-decreasing bid prices between adjacent positive-price, positive-size levels. Empty levels are skipped in ordering checks. These limited checks do not certify archive validity, infer sentinel meanings, or repair data.</p><div class="scroll"><table><thead><tr><th>Level</th><th>Side</th><th>Finding</th><th>Observed</th><th>Reference</th></tr></thead><tbody id="depth-findings"></tbody></table></div></section>
 <section class="panel"><h2>Stored-field change frequency across the window</h2><div class="controls"><label>Fields to show<select id="change-fields"><option value="changed">Changed fields only</option><option value="all">All forty stored fields</option></select></label></div><button id="export-change-frequency" type="button">Export field-change frequencies CSV</button><p id="change-frequency-status" class="small"></p><p class="small">Counts compare consecutive cached rows at the same stored column. Price levels can shift, so changes are not order arrivals, cancellations or trades. Every field has N−1 comparable pairs. Display depth and quote-condition controls do not filter these window-wide diagnostics.</p><div class="scroll"><table><thead><tr><th>Level</th><th>Stored field</th><th>Changed pairs</th><th>Increases</th><th>Decreases</th><th>Unchanged pairs</th></tr></thead><tbody id="change-frequency"></tbody></table></div></section>
 <section class="panel"><h2>Changes from preceding cached snapshot</h2><button id="export-changes" type="button">Export stored-field differences CSV</button><p id="changes-status" class="small" role="status"></p><p class="small">Raw stored-field differences at each level, not inferred order events. Price levels can move between rows. No state before this exported window is assumed.</p><div class="scroll"><table><thead><tr><th>Level</th><th>Field</th><th>Previous</th><th>Current</th><th>Difference</th></tr></thead><tbody id="changes"></tbody></table></div></section>
 <section class="panel"><h2>Compare with a pinned snapshot</h2><div class="controls"><button id="pin-baseline" type="button">Pin current snapshot</button><button id="clear-baseline" type="button">Clear baseline</button></div><button id="export-baseline" type="button">Export baseline differences CSV</button><p id="baseline-status" role="status"></p><p class="small">Current minus baseline, comparing stored fields at the same level positions. This is not order-flow attribution. The pinned baseline stays in this open page only and resets on reload.</p><div class="scroll"><table><thead><tr><th>Level</th><th>Field</th><th>Baseline</th><th>Current</th><th>Difference</th></tr></thead><tbody id="baseline-changes"></tbody></table></div></section>
@@ -210,6 +211,28 @@ id("export-profile").addEventListener("click",()=>{
   const frame=data.frames[Number(id("position").value)];
   downloadCsv([["Source row","Time ps","Through level","Cumulative bid size","Cumulative ask size","Size imbalance"],...depthProfile(frame).map((row,index)=>[frame.index,frame.time_ps,index+1,row.bid,row.ask,row.imbalance??""])],"book-cumulative-depth.csv");
 });
+function depthFindings(frame) {
+  const findings=[];
+  for(let level=0;level<10;level++)for(const [side,priceColumn,sizeColumn] of [["Ask",0,1],["Bid",2,3]]){
+    const price=frame.depth[level*4+priceColumn],size=frame.depth[level*4+sizeColumn];
+    if(size<0)findings.push({level:level+1,side,check:"Negative stored size",observed:size,reference:0});
+    if(size>0&&price<=0)findings.push({level:level+1,side,check:"Positive size at non-positive price",observed:price,reference:0});
+    if(level>0&&price>0&&size>0){
+      const previous=frame.depth[(level-1)*4+priceColumn],previousSize=frame.depth[(level-1)*4+sizeColumn];
+      if(previous>0&&previousSize>0&&(side==="Ask"?price<=previous:price>=previous))findings.push({level:level+1,side,check:side==="Ask"?"Ask price not increasing":"Bid price not decreasing",observed:price,reference:previous});
+    }
+  }
+  return findings;
+}
+function drawDepthFindings(frame) {
+  const findings=depthFindings(frame);
+  id("depth-check-status").textContent=`Source row ${frame.index}: ${findings.length} findings under these limited checks across all ten levels.`;
+  id("depth-findings").replaceChildren(...findings.map(row=>{const tr=document.createElement("tr");for(const value of [row.level,row.side,row.check,row.observed,row.reference]){const td=document.createElement("td");td.textContent=value;tr.append(td);}return tr;}));
+}
+id("export-depth-checks").addEventListener("click",()=>{
+  const frame=data.frames[Number(id("position").value)];
+  downloadCsv([["Source row","Time ps","Level","Side","Finding","Observed","Reference","Window SHA-256"],...depthFindings(frame).map(row=>[frame.index,frame.time_ps,row.level,row.side,row.check,row.observed,row.reference,data.window_sha256])],"book-depth-findings.csv");
+});
 function fieldChangeFrequency(frames) {
   const fields=["Ask price","Ask size","Bid price","Bid size"],pairs=Math.max(0,frames.length-1);
   return Array.from({length:40},(_,column)=>{
@@ -271,7 +294,7 @@ function update() {
   id("seek-status").textContent="";
   const index=Number(id("position").value), frame=data.frames[index];
   const levels=Number(id("levels").value);
-  drawChangeFrequency();drawTimestampGaps();drawTimestampGroup(index);drawBaseline(frame);drawChanges(index);drawSpreads(index);drawWindowStats();drawTransitions();drawIndex(index);
+  drawDepthFindings(frame);drawChangeFrequency();drawTimestampGaps();drawTimestampGroup(index);drawBaseline(frame);drawChanges(index);drawSpreads(index);drawWindowStats();drawTransitions();drawIndex(index);
   id("report-context").textContent=`${data.label}. Selected source row ${frame.index}, ${frame.time_ps} picoseconds since midnight (${clockTime(frame.time_ps)}). Displayed depth: ${levels} levels. Quote index condition: ${id("condition").value||"all"}, page ${indexPage+1}. Source window [${data.start}, ${data.stop}) of ${data.total_rows} rows. No state outside this window is assumed.`;
   const view=new URLSearchParams();view.set("row",frame.index);if(levels!==10)view.set("levels",levels);if(id("condition").value)view.set("condition",id("condition").value);
   history.replaceState(null,"",location.pathname+location.search+"#"+view.toString());

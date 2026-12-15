@@ -336,3 +336,15 @@ class BrowserExplorerTests(unittest.TestCase):
                 self.assertEqual(int(values[2])+int(values[5]),4)
                 self.assertEqual(int(values[3])+int(values[4]),int(values[2]))
             browser.close()
+
+    def test_depth_findings_ignore_displayed_level_limit(self):
+        html=Path("results/explorer-demo.html").read_text();start=html.index("const data = ")+len("const data = ");stop=html.index(";\nconst id",start)
+        payload=json.loads(html[start:stop]);payload["frames"][0]["depth"][5]=-1;payload["frames"][0]["depth"][6]=payload["frames"][0]["depth"][2]+100
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
+            path=Path(folder)/"findings.html";path.write_text(html[:start]+json.dumps(payload)+html[stop:])
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page()
+            page.goto(path.as_uri()+"#levels=1")
+            self.assertEqual(page.locator("#depth tr").count(),1)
+            self.assertEqual(page.locator("#depth-findings tr").count(),2)
+            self.assertTrue(all(x=="2" for x in page.locator("#depth-findings td:first-child").all_text_contents()))
+            browser.close()
