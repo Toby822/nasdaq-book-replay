@@ -190,3 +190,9 @@ console.log('Stored-field frequencies classify every adjacent pair without infer
 const findingDepth=Array(40).fill(0);findingDepth.splice(0,12,100,10,90,10,99,10,91,10,0,5,80,-1);const findingsFn=vm.runInContext('depthFindings',context),findingRows=findingsFn({depth:findingDepth});assert.equal(findingRows.length,4);assert(findingRows.some(row=>row.check==='Ask price not increasing'));assert(findingRows.some(row=>row.check==='Bid price not decreasing'));assert.equal(findingsFn({depth:Array(40).fill(0)}).length,0);
 assert(get('depth-check-status').textContent.includes('all ten levels'));get('export-depth-checks').click();assert(downloaded.parts.join('').includes('Window SHA-256'));
 console.log('Limited depth checks surface raw inconsistencies without repairing empty levels or asserting complete validity.');
+
+get('position').value=1;get('position').handlers.input();get('pin-baseline').click();get('position').value=2;get('position').handlers.input();get('levels').value='5';get('levels').handlers.change();get('condition').value='normal';get('condition').handlers.change();get('export-workspace').click();const savedWorkspace=JSON.parse(downloaded.parts.join(''));assert(!('frames' in savedWorkspace));
+get('position').value=4;get('position').handlers.input();vm.runInContext('restoreWorkspace',context)(savedWorkspace);assert.equal(Number(get('position').value),2);assert.equal(get('levels').value,'5');assert(get('baseline-status').textContent.includes('Baseline row 1'));assert.equal(tick,null);
+assert.throws(()=>vm.runInContext('restoreWorkspace',context)({...savedWorkspace,window_sha256:'wrong'}));assert.equal(Number(get('position').value),2);
+assert.throws(()=>vm.runInContext('restoreWorkspace',context)({...savedWorkspace,view:{...savedWorkspace.view,row:'9007199254740993'}}));
+console.log('Workspace round trips restore validated view settings only on the exact decoded window.');

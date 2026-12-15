@@ -348,3 +348,22 @@ class BrowserExplorerTests(unittest.TestCase):
             self.assertEqual(page.locator("#depth-findings tr").count(),2)
             self.assertTrue(all(x=="2" for x in page.locator("#depth-findings td:first-child").all_text_contents()))
             browser.close()
+
+    def test_workspace_file_round_trip_and_mismatch(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page(accept_downloads=True)
+            page.goto(Path("results/explorer-demo.html").resolve().as_uri()+"#row=1&levels=5")
+            page.locator("#pin-baseline").click();page.locator("#next").click()
+            with page.expect_download() as download:page.locator("#export-workspace").click()
+            with tempfile.TemporaryDirectory() as folder:
+                path=Path(folder)/"workspace.json";download.value.save_as(path)
+                page.locator("#next").click();page.locator("#clear-baseline").click()
+                page.locator("#restore-workspace").set_input_files(path)
+                page.wait_for_function("document.getElementById('workspace-status').textContent.startsWith('Restored')")
+                self.assertIn("Source row 2",page.locator("#time").inner_text());self.assertIn("Baseline row 1",page.locator("#baseline-status").inner_text())
+                self.assertEqual(page.locator("#play").inner_text(),"Play")
+                payload=json.loads(path.read_text());payload["window_sha256"]="wrong";path.write_text(json.dumps(payload))
+                page.locator("#restore-workspace").set_input_files(path)
+                page.wait_for_function("document.getElementById('workspace-status').textContent.includes('Different')")
+                self.assertIn("Source row 2",page.locator("#time").inner_text())
+            browser.close()
